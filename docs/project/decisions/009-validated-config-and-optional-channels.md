@@ -19,6 +19,7 @@ enable only the messaging apps it uses.
   receives the strategies of the loaded channels and the app refuses to start
   without at least one.
 - `LOG_HASH_SECRET` is now required at startup (at least 32 characters).
+  Removed on 2026-12-01 with the HMAC of unknown senders (see 008).
 - `.env.example` documents every variable.
 
 ## Consequences

@@ -20,11 +20,15 @@ const alice: User = {
 
 function setup() {
   const downloads: string[] = [];
-  const received: { owner: User; document: IncomingDocument }[] = [];
+  const received: {
+    sender: User;
+    document: IncomingDocument;
+    file: unknown;
+  }[] = [];
   const requests: {
     source: SourceMessage;
     sender: User;
-    receiptCount: number;
+    fileCount: number;
   }[] = [];
   const unsupported: SourceMessage[] = [];
 
@@ -40,8 +44,8 @@ function setup() {
   } as unknown as MessagingGateway;
 
   const receiveTicket = {
-    receive: async (owner: User, document: IncomingDocument) => {
-      received.push({ owner, document });
+    receive: async (sender: User, document: IncomingDocument) => {
+      received.push({ sender, document, file: await document.downloadFile() });
       return null;
     },
   } as unknown as ReceiveTicketService;
@@ -50,9 +54,9 @@ function setup() {
     askOneReceiptPerMessage: async (
       source: SourceMessage,
       sender: User,
-      receiptCount: number,
+      fileCount: number,
     ) => {
-      requests.push({ source, sender, receiptCount });
+      requests.push({ source, sender, fileCount });
     },
     askSupportedFile: async (source: SourceMessage) => {
       unsupported.push(source);
@@ -97,42 +101,57 @@ const notes = {
 
 describe('TicketMessageHandler', () => {
   it("turns the receipt of a message into the sender's incoming document", async () => {
-    const { handler, downloads, received, requests } = setup();
+    const { handler, downloads, received, requests, unsupported } = setup();
 
-    // a non-receipt file next to it does not count
-    await handler.handle(message([notes, pdf]), alice);
+    await handler.handle(message([pdf]), alice);
 
     expect(downloads).toEqual(['receipt']);
     expect(received).toHaveLength(1);
-    expect(received[0].owner).toBe(alice);
+    expect(received[0].sender).toBe(alice);
     expect(received[0].document).toMatchObject({
       source: { channel: 'DISCORD', messageId: 'm1' },
       caption: 'lunch',
-      file: { mimeType: 'application/pdf', filename: 'r.pdf' },
+    });
+    expect(received[0].file).toMatchObject({
+      mimeType: 'application/pdf',
+      filename: 'r.pdf',
     });
     expect(requests).toEqual([]);
+    expect(unsupported).toEqual([]);
   });
 
-  it('processes none of several receipts and asks for one per message', async () => {
-    const { handler, downloads, received, requests } = setup();
+  it.each([
+    ['two receipts', [pdf, photo]],
+    ['a receipt and another file', [notes, pdf]],
+  ])(
+    'processes nothing of several files (%s) and asks for one receipt per message',
+    async (_case, attachments) => {
+      const { handler, downloads, received, requests } = setup();
 
-    await handler.handle(message([pdf, notes, photo]), alice);
+      await handler.handle(message(attachments), alice);
 
-    expect(downloads).toEqual([]);
-    expect(received).toEqual([]);
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({
-      source: { channel: 'DISCORD', messageId: 'm1' },
-      sender: alice,
-      receiptCount: 2,
-    });
-  });
+      expect(downloads).toEqual([]);
+      expect(received).toEqual([]);
+      expect(requests).toEqual([
+        {
+          source: expect.objectContaining({ messageId: 'm1' }),
+          sender: alice,
+          fileCount: 2,
+        },
+      ]);
+    },
+  );
 
-  it('refuses a photo Pennylane does not accept, before reading it', async () => {
+  it.each([
+    ['a photo the AI or Pennylane cannot read', 'image/heic'],
+    ['a TIFF, accepted by Pennylane but not read by the AI', 'image/tiff'],
+    ['a text file', 'text/plain'],
+    ['a file without a type', null],
+  ])('refuses %s, before reading it', async (_case, contentType) => {
     const { handler, downloads, received, unsupported } = setup();
 
     await handler.handle(
-      message([{ ref: 'heic', contentType: 'image/heic', filename: null }]),
+      message([{ ref: 'file', contentType, filename: null }]),
       alice,
     );
 
@@ -141,12 +160,13 @@ describe('TicketMessageHandler', () => {
     expect(unsupported).toEqual([{ channel: 'DISCORD', messageId: 'm1' }]);
   });
 
-  it('ignores messages without a receipt file', async () => {
-    const { handler, downloads, received } = setup();
+  it('ignores a message without a file', async () => {
+    const { handler, downloads, requests, unsupported } = setup();
 
-    await handler.handle(message([notes]), alice);
+    await handler.handle(message([]), alice);
 
     expect(downloads).toEqual([]);
-    expect(received).toEqual([]);
+    expect(requests).toEqual([]);
+    expect(unsupported).toEqual([]);
   });
 });

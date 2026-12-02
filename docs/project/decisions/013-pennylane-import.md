@@ -1,6 +1,6 @@
 # 013: The validated receipt is imported through an IMPORTING status
 
-Date: 2026-11-26 · Status: accepted
+Date: 2026-11-26 · Status: accepted · Idempotent import superseded by [020](020-import-runs-once.md)
 
 Adds a status to the lifecycle of [001](001-ticket-state-machine.md); the
 mechanism of 001 is unchanged.
@@ -23,11 +23,14 @@ Checked against the Pennylane sandbox
 
 - **`IMPORTING` status** between `AWAITING_VALIDATION` and `PENDING_MATCH`
   (reaction 🕓). It carries the extraction and `supplierId`, set once the
-  supplier exists.
+  supplier exists (superseded: it carries the ticket's `InvoiceDetails`,
+  [019](019-invoice-details-owned-by-tickets.md), and no `supplierId`,
+  [020](020-import-runs-once.md)).
 - **One answer per ticket**: the new status is saved only if the ticket is
   still `AWAITING_VALIDATION` in the database (`saveIfStatus`, a conditional
   `UPDATE`). A second click is ignored.
-- **Idempotent import** (`tickets/services/import-ticket.service.ts`):
+- **Idempotent import** (`tickets/services/import-ticket.service.ts`;
+  superseded by [020](020-import-runs-once.md): the import runs once):
   - the supplier id (matched, or just created) is saved before the file is
     sent: a retry does not create the supplier again;
   - the invoice carries the ticket id as `external_reference`; when Pennylane
@@ -36,6 +39,8 @@ Checked against the Pennylane sandbox
   - only the file may be uploaded twice (unattached, harmless).
 - **VAT**: a French rate is sent as such; any other rate, or none printed, is
   sent as `mixed` with `import_as_incomplete` (the accountant completes it).
+  Superseded by [016](016-bank-matching.md): such receipts are refused at
+  extraction, invoices are imported complete only.
 - **Failure**: the ticket becomes `FAILED` with the reason (❌); the user is
   asked to send the receipt again. No automatic retry yet.
 - **The recap is rewritten**, without its buttons: "Importing…" at once, then

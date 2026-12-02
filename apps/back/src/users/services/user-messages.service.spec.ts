@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type {
   ButtonClick,
   ClickHandler,
@@ -7,7 +8,6 @@ import type {
 } from '../../messaging/index.js';
 import {
   currentLogContext,
-  type IdentifierHasher,
   type LogContext,
   runInLogContext,
 } from '../../logging/index.js';
@@ -40,15 +40,7 @@ function setup() {
         : null,
   } as unknown as UserRepository;
 
-  const hashed: string[] = [];
-  const hasher = {
-    hash: (identifier: string) => {
-      hashed.push(identifier);
-      return 'hash';
-    },
-  } as unknown as IdentifierHasher;
-
-  const service = new UserMessagesService(messaging, users, hasher);
+  const service = new UserMessagesService(messaging, users);
   const received: [IncomingMessage, User][] = [];
   const contexts: (LogContext | undefined)[] = [];
   service.onUserMessage(async (message, sender) => {
@@ -82,7 +74,7 @@ function setup() {
       buttonId: 'ticket:validate:t1',
     });
 
-  return { deliver, received, contexts, hashed, click, clicks };
+  return { deliver, received, contexts, click, clicks };
 }
 
 describe('UserMessagesService', () => {
@@ -103,17 +95,23 @@ describe('UserMessagesService', () => {
     });
   });
 
-  it('drops messages from unknown senders, logging only a pseudonym', async () => {
-    const { deliver, received, hashed } = setup();
+  it('drops messages from unknown senders, logging only the last 4 digits', async () => {
+    const logs = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+    const { deliver, received } = setup();
 
-    await deliver('stranger');
+    await deliver('33612345678');
 
     expect(received).toEqual([]);
-    expect(hashed).toEqual(['stranger']);
+    expect(logs).toHaveBeenCalledWith(
+      'Message from an unknown sender ignored',
+      expect.objectContaining({ senderIdLast4: '5678' }),
+    );
+    expect(JSON.stringify(logs.mock.calls)).not.toContain('33612345678');
+    logs.mockRestore();
   });
 
   it('relays clicks of registered users only', async () => {
-    const { click, clicks, hashed } = setup();
+    const { click, clicks } = setup();
 
     await click('alice');
     await click('stranger');
@@ -121,6 +119,5 @@ describe('UserMessagesService', () => {
     expect(clicks).toHaveLength(1);
     expect(clicks[0][0].buttonId).toBe('ticket:validate:t1');
     expect(clicks[0][1]).toBe(alice);
-    expect(hashed).toEqual(['stranger']);
   });
 });

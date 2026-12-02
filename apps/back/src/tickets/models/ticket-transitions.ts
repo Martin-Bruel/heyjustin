@@ -8,16 +8,15 @@ import type { TicketStateOf, TicketStatus } from './ticket-state.js';
  * here: the matching `Ticket` method then receives the wider state type and
  * TypeScript points at what it must now handle.
  *
- *   RECEIVED ──recordExtraction──▶ AWAITING_VALIDATION ──startImport──▶ IMPORTING ──recordPennylaneImport──▶ PENDING_MATCH
- *     │                               │                                   │                                   │
- *     ├──markAsDuplicate──▶ DUPLICATE  ├──cancel──▶ CANCELLED              │ recordImportSupplier (stays)      ├──matchTransaction──▶ MATCHED
- *     └──fail──▶ FAILED ◀──────────────┴──────────────────────────────────┘ (fail)                            └──requireManualMatching──▶ MANUAL
+ *   RECEIVED ──recordInvoiceDetails──▶ AWAITING_VALIDATION ──startImport──▶ IMPORTING ──recordPennylaneImport──▶ PENDING_MATCH
+ *     │                                   │                                   │                                   │
+ *     ├──markAsDuplicate──▶ DUPLICATE      ├──cancel──▶ CANCELLED              │                                   ├──matchTransaction──▶ MATCHED
+ *     └──fail──▶ FAILED ◀──────────────────┴──────────────────────────────────┘ (fail)                            └──requireManualMatching──▶ MANUAL
  */
 export const TICKET_TRANSITIONS = {
-  recordExtraction: ['RECEIVED'],
+  recordInvoiceDetails: ['RECEIVED'],
   markAsDuplicate: ['RECEIVED'],
   startImport: ['AWAITING_VALIDATION'],
-  recordImportSupplier: ['IMPORTING'],
   recordPennylaneImport: ['IMPORTING'],
   cancel: ['AWAITING_VALIDATION'],
   matchTransaction: ['PENDING_MATCH'],

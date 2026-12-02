@@ -79,8 +79,9 @@ export class MessagingGateway {
   }
 
   // async so a disabled channel rejects the promise instead of throwing synchronously
-  async send({ channel, ...message }: OutgoingMessage): Promise<void> {
-    await this.strategyFor(channel).send(message);
+  /** Returns the id of the sent message on the app. */
+  async send({ channel, ...message }: OutgoingMessage): Promise<string> {
+    return this.strategyFor(channel).send(message);
   }
 
   async edit({ channel, ...edit }: MessageEdit): Promise<void> {

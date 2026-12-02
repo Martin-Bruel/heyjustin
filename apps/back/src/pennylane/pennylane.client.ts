@@ -14,7 +14,11 @@ import {
 } from './errors/pennylane-api.error.js';
 import { PENNYLANE_LOG_EVENTS } from './pennylane-log-events.js';
 import { type PennylaneConfig, pennylaneConfig } from './pennylane.config.js';
-import type { PennylaneFilter, PennylanePage } from './pennylane.types.js';
+import { CompanyRepository } from '../companies/index.js';
+import type {
+  PennylaneFilter,
+  PennylanePage,
+} from './models/pennylane-api.types.js';
 
 export interface PennylaneRequest {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -66,8 +70,12 @@ export class PennylaneClient {
       name: 'pennylane retry',
       attempts: MAX_ATTEMPTS,
       retryIf: (error) =>
-        error instanceof PennylaneApiError && isRetryable(error),
-      backoff: (attempt, error) => this.backoff(attempt, error),
+        error instanceof PennylaneApiError && error.context.retryable === true,
+      backoff: (attempt, error) => {
+        const waitMs = waitMsBeforeRetry(attempt, error);
+        this.logRetry(attempt, error, waitMs);
+        return this.waitBeforeRetry(waitMs);
+      },
     }),
     new CircuitBreakerPolicy({
       name: 'pennylane',
@@ -81,9 +89,49 @@ export class PennylaneClient {
   constructor(
     @Inject(pennylaneConfig.KEY)
     private readonly pennylaneConfig: PennylaneConfig,
+    private readonly companyRepository: CompanyRepository,
   ) {}
 
-  async request<T>(token: string, request: PennylaneRequest): Promise<T> {
+  /** A call for the company, with its token. */
+  async request<T>(companyId: string, request: PennylaneRequest): Promise<T> {
+    const token = await this.tokenOf(companyId);
+    return this.requestWithToken<T>(token, request);
+  }
+
+  /** Every item of a list, page after page (filters are re-sent each time). */
+  async listAll<T>(
+    companyId: string,
+    request: Omit<PennylaneRequest, 'method'>,
+  ): Promise<T[]> {
+    const token = await this.tokenOf(companyId);
+    const items: T[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.requestWithToken<PennylanePage<T>>(token, {
+        ...request,
+        method: 'GET',
+        query: { ...request.query, limit: PAGE_SIZE, cursor },
+      });
+      items.push(...page.items);
+      cursor = page.has_more ? (page.next_cursor ?? undefined) : undefined;
+    } while (cursor);
+    return items;
+  }
+
+  /**
+   * The company's token (decision 018): where OAuth will refresh it.
+   * Throws `notConnected` when the company has none.
+   */
+  private async tokenOf(companyId: string): Promise<string> {
+    const token = await this.companyRepository.findPennylaneToken(companyId);
+    if (!token) throw new PennylaneApiError('notConnected', {});
+    return token;
+  }
+
+  private async requestWithToken<T>(
+    token: string,
+    request: PennylaneRequest,
+  ): Promise<T> {
     const url = this.urlOf(request);
     const { method, path } = request;
     try {
@@ -104,25 +152,6 @@ export class PennylaneClient {
       }
       throw error;
     }
-  }
-
-  /** Every item of a list, page after page (filters are re-sent each time). */
-  async listAll<T>(
-    token: string,
-    request: Omit<PennylaneRequest, 'method'>,
-  ): Promise<T[]> {
-    const items: T[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await this.request<PennylanePage<T>>(token, {
-        ...request,
-        method: 'GET',
-        query: { ...request.query, limit: PAGE_SIZE, cursor },
-      });
-      items.push(...page.items);
-      cursor = page.has_more ? (page.next_cursor ?? undefined) : undefined;
-    } while (cursor);
-    return items;
   }
 
   /** The wait before a retry; overridden in tests so they do not wait. */
@@ -175,7 +204,7 @@ export class PennylaneClient {
     if (response.ok) {
       return (response.status === 204 ? undefined : await response.json()) as T;
     }
-    const failure = failureOf(response.status);
+    const failure = failureOfStatus(response.status);
     const retryable =
       failure === 'rateLimited' ||
       (failure === 'conflict' && request.retryOnConflict === true);
@@ -183,18 +212,14 @@ export class PennylaneClient {
       method,
       path,
       status: response.status,
-      details: detailsOf(await response.text().catch(() => '')),
+      details: errorDetailsOf(await response.text().catch(() => '')),
       retryAfterMs:
         failure === 'rateLimited' ? retryAfterOf(response) : undefined,
       retryable,
     });
   }
 
-  private backoff(attempt: number, error: unknown): number {
-    const waitMs =
-      error instanceof PennylaneApiError && error.failure === 'rateLimited'
-        ? (error.context.retryAfterMs ?? DEFAULT_RATE_LIMIT_WAIT_MS)
-        : (CONFLICT_WAIT_MS[attempt - 1] ?? CONFLICT_WAIT_MS.at(-1)!);
+  private logRetry(attempt: number, error: unknown, waitMs: number): void {
     this.logger.warn('Pennylane request retried', {
       event: PENNYLANE_LOG_EVENTS.retried,
       ...(error instanceof PennylaneApiError
@@ -207,7 +232,6 @@ export class PennylaneClient {
       attempt,
       waitMs,
     });
-    return this.waitBeforeRetry(waitMs);
   }
 
   private urlOf(request: PennylaneRequest): URL {
@@ -223,10 +247,6 @@ export class PennylaneClient {
   }
 }
 
-function isRetryable(error: PennylaneApiError): boolean {
-  return error.context.retryable === true;
-}
-
 /** A 429's retry-after, in ms, capped; `undefined` when absent or invalid. */
 function retryAfterOf(response: Response): number | undefined {
   const header = response.headers.get('retry-after');
@@ -236,7 +256,14 @@ function retryAfterOf(response: Response): number | undefined {
     : undefined;
 }
 
-function failureOf(status: number): PennylaneFailure {
+/** A 429's retry-after (or 5 s); for a 409 "not ready", 2, 4 then 8 s. */
+function waitMsBeforeRetry(attempt: number, error: unknown): number {
+  return error instanceof PennylaneApiError && error.failure === 'rateLimited'
+    ? (error.context.retryAfterMs ?? DEFAULT_RATE_LIMIT_WAIT_MS)
+    : (CONFLICT_WAIT_MS[attempt - 1] ?? CONFLICT_WAIT_MS.at(-1)!);
+}
+
+function failureOfStatus(status: number): PennylaneFailure {
   if (status === 401) return 'unauthorized';
   if (status === 403) return 'forbidden';
   if (status === 404) return 'notFound';
@@ -250,7 +277,7 @@ function failureOf(status: number): PennylaneFailure {
  * Pennylane's error body, allow-listed: `{error}`, or `{message, code,
  * field}` for validation errors. Never `payload` (the value we sent).
  */
-function detailsOf(body: string): PennylaneErrorDetails | undefined {
+function errorDetailsOf(body: string): PennylaneErrorDetails | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);

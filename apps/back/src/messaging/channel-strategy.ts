@@ -29,7 +29,8 @@ export abstract class ChannelStrategy {
    */
   abstract listenToClicks(handler: ClickHandler): void;
 
-  abstract send(message: Omit<OutgoingMessage, 'channel'>): Promise<void>;
+  /** Returns the id of the sent message on the app, to edit it later. */
+  abstract send(message: Omit<OutgoingMessage, 'channel'>): Promise<string>;
 
   abstract edit(edit: Omit<MessageEdit, 'channel'>): Promise<void>;
 

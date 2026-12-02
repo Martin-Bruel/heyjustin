@@ -1,7 +1,12 @@
-import type { Extraction } from '../../receipts/index.js';
+import type { InvoiceDetails } from './invoice-details.js';
 import type { SourceMessage } from './source-message.js';
 import type { PennylaneInfo } from './pennylane-info.js';
-import type { TicketState, TicketStatus } from './ticket-state.js';
+import type {
+  ManualMatchingIssue,
+  TicketState,
+  TicketStateOf,
+  TicketStatus,
+} from './ticket-state.js';
 import {
   statusesAllowedFor,
   type TicketStateBefore,
@@ -20,7 +25,22 @@ export type TicketProps = {
   state: TicketState;
   /** Reaction currently shown on the channel, which may lag behind the status. */
   displayedReaction: Reaction | null;
+  /** Our recap message on the channel, once sent: rewritten with the outcome. */
+  recapMessageId: string | null;
   createdAt: Date;
+};
+
+/** A ticket validated by the user, its Pennylane import in progress. */
+export type ImportingTicket = Ticket & {
+  readonly state: Readonly<TicketStateOf<'IMPORTING'>>;
+};
+
+/** A ticket imported in Pennylane, awaiting its bank transaction. */
+export type PendingMatchTicket = Ticket & {
+  readonly state: Readonly<TicketStateOf<'PENDING_MATCH'>>;
+  readonly invoiceDetails: InvoiceDetails;
+  readonly issuedOnDay: string;
+  readonly pennylaneInvoiceId: number;
 };
 
 export class Ticket {
@@ -32,6 +52,7 @@ export class Ticket {
   readonly createdAt: Date;
   private _state: TicketState;
   private _displayedReaction: Reaction | null;
+  private _recapMessageId: string | null;
 
   private constructor(props: TicketProps) {
     this.id = props.id;
@@ -42,6 +63,7 @@ export class Ticket {
     this.createdAt = props.createdAt;
     this._state = props.state;
     this._displayedReaction = props.displayedReaction;
+    this._recapMessageId = props.recapMessageId;
   }
 
   /** A new ticket for a document just received on a messaging channel. */
@@ -57,6 +79,7 @@ export class Ticket {
       caption: props.caption ?? null,
       state: { status: 'RECEIVED' },
       displayedReaction: null,
+      recapMessageId: null,
       createdAt: new Date(),
     });
   }
@@ -74,68 +97,104 @@ export class Ticket {
     return this._state.status;
   }
 
+  /** Narrows the ticket, so its invoice details and supplier can be read. */
+  isImporting(): this is ImportingTicket {
+    return this._state.status === 'IMPORTING';
+  }
+
+  /** What its supplier invoice is made of, once read; `null` before. */
+  get invoiceDetails(): InvoiceDetails | null {
+    return 'invoiceDetails' in this._state ? this._state.invoiceDetails : null;
+  }
+
+  /**
+   * The date printed on the receipt, YYYY-MM-DD (stored at UTC midnight);
+   * `null` before the reading.
+   */
+  get issuedOnDay(): string | null {
+    return this.invoiceDetails?.issuedOn.toISOString().slice(0, 10) ?? null;
+  }
+
+  /** Its invoice in Pennylane once imported; `null` before. */
+  get pennylaneInvoiceId(): number | null {
+    return 'pennylaneInfo' in this._state
+      ? this._state.pennylaneInfo.invoiceId
+      : null;
+  }
+
+  /** Narrows the ticket, so its Pennylane invoice can be read. */
+  isPendingMatch(): this is PendingMatchTicket {
+    return this._state.status === 'PENDING_MATCH';
+  }
+
   /** The receipt data has been read: the recap can be sent for validation. */
-  recordExtraction(extraction: Extraction) {
-    this.assertTransitionAllowed('recordExtraction');
-    this._state = { status: 'AWAITING_VALIDATION', extraction };
+  recordInvoiceDetails(invoiceDetails: InvoiceDetails) {
+    this.stateAllowing('recordInvoiceDetails');
+    this._state = { status: 'AWAITING_VALIDATION', invoiceDetails };
   }
 
   /** The same document was already sent before. */
   markAsDuplicate() {
-    this.assertTransitionAllowed('markAsDuplicate');
+    this.stateAllowing('markAsDuplicate');
     this._state = { status: 'DUPLICATE' };
   }
 
   /** The user validated the recap: the Pennylane import starts. */
   startImport() {
-    const { extraction } = this.assertTransitionAllowed('startImport');
-    this._state = { status: 'IMPORTING', extraction, supplierId: null };
-  }
-
-  /** The Pennylane supplier of the invoice exists (matched, or just created). */
-  recordImportSupplier(supplierId: string) {
-    const { extraction } = this.assertTransitionAllowed('recordImportSupplier');
-    this._state = { status: 'IMPORTING', extraction, supplierId };
+    const { invoiceDetails } = this.stateAllowing('startImport');
+    this._state = { status: 'IMPORTING', invoiceDetails };
   }
 
   /** The invoice has been created in Pennylane, waiting for its bank transaction. */
-  recordPennylaneImport(pennylane: PennylaneInfo) {
-    const { extraction } = this.assertTransitionAllowed(
-      'recordPennylaneImport',
-    );
-    this._state = { status: 'PENDING_MATCH', extraction, pennylane };
+  recordPennylaneImport(pennylaneInfo: PennylaneInfo) {
+    const { invoiceDetails } = this.stateAllowing('recordPennylaneImport');
+    this._state = { status: 'PENDING_MATCH', invoiceDetails, pennylaneInfo };
   }
 
   /** The user rejected the recap. */
   cancel() {
-    const { extraction } = this.assertTransitionAllowed('cancel');
-    this._state = { status: 'CANCELLED', extraction };
+    const { invoiceDetails } = this.stateAllowing('cancel');
+    this._state = { status: 'CANCELLED', invoiceDetails };
   }
 
-  /** The invoice has been matched with a bank transaction. */
-  matchTransaction(transactionId: string) {
-    const { extraction, pennylane } =
-      this.assertTransitionAllowed('matchTransaction');
-    this._state = { status: 'MATCHED', extraction, pennylane, transactionId };
+  /**
+   * The invoice has been matched with a bank transaction, in Pennylane (which
+   * keeps which one).
+   */
+  matchTransaction() {
+    const { invoiceDetails, pennylaneInfo } =
+      this.stateAllowing('matchTransaction');
+    this._state = { status: 'MATCHED', invoiceDetails, pennylaneInfo };
   }
 
   /** No transaction found: the invoice has to be matched by hand in Pennylane. */
-  requireManualMatching() {
-    const { extraction, pennylane } = this.assertTransitionAllowed(
+  requireManualMatching(issue: ManualMatchingIssue) {
+    const { invoiceDetails, pennylaneInfo } = this.stateAllowing(
       'requireManualMatching',
     );
-    this._state = { status: 'MANUAL', extraction, pennylane };
+    this._state = { status: 'MANUAL', invoiceDetails, pennylaneInfo, issue };
   }
 
   /** Processing failed, the user has to send the document again. */
-  fail(reason: string) {
-    const state = this.assertTransitionAllowed('fail');
+  fail(issue: string) {
+    const state = this.stateAllowing('fail');
     this._state = {
       status: 'FAILED',
-      reason,
-      // keep what was extracted, if the failure happened after extraction
-      extraction: state.status === 'RECEIVED' ? null : state.extraction,
+      issue,
+      // keep the invoice details, if the failure happened after the reading
+      invoiceDetails: state.status === 'RECEIVED' ? null : state.invoiceDetails,
     };
+  }
+
+  // --- Recap on the channel ---
+
+  get recapMessageId(): string | null {
+    return this._recapMessageId;
+  }
+
+  /** Records the recap message sent for this ticket, once sent. */
+  recordRecapMessage(messageId: string) {
+    this._recapMessageId = messageId;
   }
 
   // --- Reaction on the channel ---
@@ -160,10 +219,10 @@ export class Ticket {
   }
 
   /**
-   * Throws if the current status cannot start `transition`, otherwise returns
-   * the current state narrowed to the statuses allowed for it.
+   * The current state, narrowed to the statuses `transition` may start from;
+   * throws InvalidTicketTransitionError from any other status.
    */
-  private assertTransitionAllowed<T extends TicketTransition>(
+  private stateAllowing<T extends TicketTransition>(
     transition: T,
   ): TicketStateBefore<T> {
     const allowed = statusesAllowedFor(transition);

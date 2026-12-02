@@ -25,11 +25,19 @@ export interface ClickFlow {
   readonly messageId: string;
 }
 
+/** A run of a scheduled job (e.g. the bank matching), opened by the job. */
+export interface JobFlow {
+  readonly flow: 'job';
+  readonly job: string;
+  /** one id per run, to follow it across the companies it goes through */
+  readonly runId: string;
+}
+
 /**
  * How a flow starts: one member per kind of entry point, with the fields it
  * must provide. Next one: an HTTP request.
  */
-export type FlowContext = MessageFlow | ClickFlow;
+export type FlowContext = MessageFlow | ClickFlow | JobFlow;
 
 /**
  * Added by services once the information is known. Shared by every flow: a

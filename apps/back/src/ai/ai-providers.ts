@@ -19,10 +19,10 @@ type ModelFactory = (modelId: string) => AiModelDefinition;
 export function createModelFactory(config: AiConfig): ModelFactory {
   switch (config.provider) {
     case 'mistral': {
-      const mistral = createMistral({ apiKey: config.apiKey });
+      const mistralProvider = createMistral({ apiKey: config.apiKey });
       const { reasoningEffort } = config;
       return (modelId) => ({
-        model: mistral(modelId),
+        model: mistralProvider(modelId),
         // set by the saas edition only; otherwise the model's default
         // (decision 015)
         ...(reasoningEffort
@@ -31,14 +31,16 @@ export function createModelFactory(config: AiConfig): ModelFactory {
       });
     }
     case 'openai-compatible': {
-      const compatible = createOpenAICompatible({
+      const openAiCompatibleProvider = createOpenAICompatible({
         name: 'openai-compatible',
         baseURL: config.baseUrl,
         apiKey: config.apiKey,
         // required for generateObject to send the JSON schema
         supportsStructuredOutputs: true,
       });
-      return (modelId) => ({ model: compatible.chatModel(modelId) });
+      return (modelId) => ({
+        model: openAiCompatibleProvider.chatModel(modelId),
+      });
     }
     default: {
       const unsupported: never = config;

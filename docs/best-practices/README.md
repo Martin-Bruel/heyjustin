@@ -15,5 +15,6 @@ Project-specific knowledge (domain, decisions) lives in [`../project/`](../proje
 | [config.md](config.md) | Validated, typed config per module; optional integrations loaded only when configured |
 | [logging.md](logging.md) | Structured JSON logs for Grafana, events, levels, per-flow context, personal data |
 | [testing.md](testing.md) | What to fake, how to fake classes, wiring checks |
+| [readability.md](readability.md) | One responsibility per function (read, decide, write), names that say what a value is |
 
 Each rule states **why**, so it can be challenged when the context changes.

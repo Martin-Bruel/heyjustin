@@ -1,22 +1,11 @@
+import type {
+  NewPennylaneSupplier,
+  PennylaneSupplier,
+} from '../models/pennylane-supplier.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { PENNYLANE_LOG_EVENTS } from '../pennylane-log-events.js';
 import { PennylaneClient } from '../pennylane.client.js';
-import type { PennylaneSupplierBody } from '../pennylane.types.js';
-
-export interface PennylaneSupplier {
-  id: number;
-  name: string;
-  vatNumber: string | null;
-  /** SIREN, 9 digits */
-  regNo: string | null;
-}
-
-/** What we know of a new supplier: identifiers only when printed. */
-export interface NewPennylaneSupplier {
-  name: string;
-  vatNumber: string | null;
-  regNo: string | null;
-}
+import type { PennylaneSupplierBody } from '../models/pennylane-api.types.js';
 
 /** Suppliers of a company in Pennylane. Which one a receipt belongs to is decided elsewhere. */
 @Injectable()
@@ -26,9 +15,9 @@ export class PennylaneSuppliersService {
   constructor(private readonly pennylaneClient: PennylaneClient) {}
 
   /** Every supplier of the company (100 per request). */
-  async list(token: string): Promise<PennylaneSupplier[]> {
+  async list(companyId: string): Promise<PennylaneSupplier[]> {
     const suppliers = await this.pennylaneClient.listAll<PennylaneSupplierBody>(
-      token,
+      companyId,
       {
         path: '/suppliers',
       },
@@ -37,11 +26,11 @@ export class PennylaneSuppliersService {
   }
 
   async create(
-    token: string,
+    companyId: string,
     supplier: NewPennylaneSupplier,
   ): Promise<PennylaneSupplier> {
     const created = await this.pennylaneClient.request<PennylaneSupplierBody>(
-      token,
+      companyId,
       {
         method: 'POST',
         path: '/suppliers',

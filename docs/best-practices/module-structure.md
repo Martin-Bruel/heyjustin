@@ -30,6 +30,12 @@ role folder at all. A folder per provider is fine inside a technical module
 File names are singular, kebab-case, suffixed by their role:
 `ticket.repository.ts`, `receive-ticket.service.ts`, `ticket-message.handler.ts`.
 
+`*.client.ts` (`PennylaneClient`, `DiscordClient`) is the low-level access to
+an external system: HTTP calls or a connection, retries, credentials, no
+business. The `*.service.ts` of the module build on it and speak its domain
+(`PennylaneInvoicesService.importSupplierInvoice`). Both are `@Injectable()`;
+the suffix tells the level.
+
 ## `index.ts` is the public API
 
 Each module has an `index.ts` exporting what other modules may use (its Nest

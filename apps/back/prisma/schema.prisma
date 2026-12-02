@@ -70,13 +70,14 @@ model Ticket {
   sourceMessageId   String // message id on the channel (wamid on WhatsApp): idempotency + reaction target
   caption           String? // message sent with the document
   displayedReaction Reaction?
+  recapMessageId    String? // our recap message on the channel, rewritten with the outcome
 
   // Mistral extraction
+  // the supplier the invoice goes to: Pennylane's when the company has it, else as read on the receipt
+  supplierPennylaneId        BigInt? // null = a new supplier, created at the import
   supplierName               String?
-  supplierVatNumber          String? // as read, normalized (FR12345678901)
-  supplierRegistrationNumber String? // SIREN, as read or derived from a French VAT number
-  matchedSupplierId          String? // Pennylane supplier matched at extraction; null = a new supplier
-  matchedSupplierName        String? // its name in Pennylane, shown in the recap
+  supplierVatNumber          String? // normalized (FR12345678901)
+  supplierRegistrationNumber String? // SIREN
   issuedOn                   DateTime? @db.Date
   totalCents                 Int? // including VAT
   vatCents                   Int?
@@ -84,11 +85,11 @@ model Ticket {
   currency                   String    @default("EUR")
 
   // Pennylane
-  pennylaneSupplierId    String? // set while IMPORTING once the supplier exists, so a retry does not create it again
-  pennylaneInvoiceId     String?
-  pennylaneTransactionId String?
+  pennylaneSupplierId    BigInt? // the invoice's supplier in Pennylane, once imported
+  pennylaneInvoiceId     BigInt?
+  importedAt             DateTime? // when the invoice was imported: MANUAL 10 days later without a match
 
-  failureReason String? // set when status is FAILED
+  issue String? // FAILED: why, shown to the user; MANUAL: why the bank match is left to the accountant
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

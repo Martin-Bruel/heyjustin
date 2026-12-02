@@ -100,8 +100,8 @@ describe('AppLogger', () => {
         runInLogContext(message, async () => {
           assignLogContext({ ticketId: 't1' });
           await Promise.resolve();
-          logger.log('Extraction succeeded', {
-            event: 'ticket.extraction.succeeded',
+          logger.log('Ticket created', {
+            event: 'ticket.created',
           });
         }),
       );
@@ -111,7 +111,7 @@ describe('AppLogger', () => {
         channel: 'DISCORD',
         messageId: 'm1',
         ticketId: 't1',
-        event: 'ticket.extraction.succeeded',
+        event: 'ticket.created',
       });
     });
 

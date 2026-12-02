@@ -80,7 +80,7 @@ export class DiscordClient
 
   /** After every module registered its handlers, so no message is missed. */
   async onApplicationBootstrap() {
-    this.logConnectionEvents();
+    this.listenToConnectionEvents();
     await this.client.login(this.discordConfig.botToken);
   }
 
@@ -135,10 +135,10 @@ export class DiscordClient
   async keepTyping(userId: string, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
     const user = await this.client.users.fetch(userId);
-    const dm = await user.createDM();
-    await dm.sendTyping();
-    const refresh = setInterval(() => {
-      dm.sendTyping().catch((error: unknown) =>
+    const dmChannel = await user.createDM();
+    await dmChannel.sendTyping();
+    const refreshTimer = setInterval(() => {
+      dmChannel.sendTyping().catch((error: unknown) =>
         this.logger.debug('Discord typing not refreshed', {
           event: MESSAGING_LOG_EVENTS.channelError,
           channel: 'DISCORD',
@@ -146,12 +146,12 @@ export class DiscordClient
         }),
       );
     }, TYPING_REFRESH_MS);
-    const stop = () => {
-      clearInterval(refresh);
-      clearTimeout(timeout);
+    const stopTyping = () => {
+      clearInterval(refreshTimer);
+      clearTimeout(maxDurationTimer);
     };
-    const timeout = setTimeout(stop, TYPING_MAX_MS);
-    signal.addEventListener('abort', stop, { once: true });
+    const maxDurationTimer = setTimeout(stopTyping, TYPING_MAX_MS);
+    signal.addEventListener('abort', stopTyping, { once: true });
   }
 
   /** Replaces the text and buttons of one of the bot's DMs. */
@@ -183,7 +183,7 @@ export class DiscordClient
    * Replaces the bot's reaction on a DM. Discord keeps every reaction added,
    * so the previous one is removed first. `null` only removes.
    */
-  async setOwnReaction(
+  async replaceOwnReaction(
     userId: string,
     messageId: string,
     emoji: string | null,
@@ -191,8 +191,12 @@ export class DiscordClient
     const message = await this.fetchDirectMessage(userId, messageId);
     const botId = this.client.user?.id;
     if (botId) {
-      const own = message.reactions.cache.filter((reaction) => reaction.me);
-      await Promise.all(own.map((reaction) => reaction.users.remove(botId)));
+      const ownReactions = message.reactions.cache.filter(
+        (reaction) => reaction.me,
+      );
+      await Promise.all(
+        ownReactions.map((reaction) => reaction.users.remove(botId)),
+      );
     }
     if (emoji) await message.react(emoji);
   }
@@ -202,20 +206,21 @@ export class DiscordClient
     content: string;
     replyToMessageId?: string;
     buttons?: DiscordButton[];
-  }): Promise<void> {
+  }): Promise<string> {
     const user = await this.client.users.fetch(params.userId);
-    const dm = await user.createDM();
-    await dm.send({
+    const dmChannel = await user.createDM();
+    const message = await dmChannel.send({
       content: params.content,
       reply: params.replyToMessageId
         ? { messageReference: params.replyToMessageId }
         : undefined,
       components: params.buttons?.length ? [toButtonRow(params.buttons)] : [],
     });
+    return message.id;
   }
 
   /** The Gateway reconnects by itself: these logs show its state in Grafana. */
-  private logConnectionEvents(): void {
+  private listenToConnectionEvents(): void {
     const channel = 'DISCORD';
     this.client.on(Events.ClientReady, () =>
       this.logger.log('Discord connected', {
@@ -249,8 +254,8 @@ export class DiscordClient
     messageId: string,
   ): Promise<Message> {
     const user = await this.client.users.fetch(userId);
-    const dm = await user.createDM();
-    return dm.messages.fetch(messageId);
+    const dmChannel = await user.createDM();
+    return dmChannel.messages.fetch(messageId);
   }
 }
 

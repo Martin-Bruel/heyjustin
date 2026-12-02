@@ -1,10 +1,10 @@
 import type { Prisma, Ticket as TicketRow } from '../../prisma/index.js';
-import { Extraction } from '../../receipts/index.js';
+import { InvoiceDetails } from '../models/invoice-details.js';
 import { PennylaneInfo } from '../models/pennylane-info.js';
 import { SourceMessage } from '../models/source-message.js';
 import { Ticket } from '../models/ticket.js';
 import type {
-  TicketState,
+  ManualMatchingIssue,
   TicketStateOf,
   TicketStatus,
 } from '../models/ticket-state.js';
@@ -13,14 +13,17 @@ import { InconsistentTicketRowError } from './inconsistent-ticket-row.error.js';
 /**
  * Conversion between the flat `Ticket` table and the domain `Ticket`.
  * The table keeps every column nullable; the domain state union decides which
- * ones are filled for a given status.
+ * ones are filled for a given status. Pennylane ids are int64 columns
+ * (`bigint`) and `number`s in the domain, as in Pennylane's JSON: exact up
+ * to 2^53.
  */
 
 /** Domain → row: flattens the state, columns unused by the status are set to null. */
 export function toTicketRow(ticket: Ticket) {
   const state = ticket.state;
-  const extraction = 'extraction' in state ? state.extraction : null;
-  const pennylane = 'pennylane' in state ? state.pennylane : null;
+  const invoiceDetails =
+    'invoiceDetails' in state ? state.invoiceDetails : null;
+  const pennylaneInfo = 'pennylaneInfo' in state ? state.pennylaneInfo : null;
 
   return {
     id: ticket.id,
@@ -32,26 +35,27 @@ export function toTicketRow(ticket: Ticket) {
     createdAt: ticket.createdAt,
     status: state.status,
     displayedReaction: ticket.displayedReaction,
+    recapMessageId: ticket.recapMessageId,
 
-    supplierName: extraction?.supplier.name ?? null,
-    supplierVatNumber: extraction?.supplier.vatNumber ?? null,
-    supplierRegistrationNumber: extraction?.supplier.registrationNumber ?? null,
-    matchedSupplierId: extraction?.supplier.known?.id ?? null,
-    matchedSupplierName: extraction?.supplier.known?.name ?? null,
-    issuedOn: extraction?.issuedOn ?? null,
-    totalCents: extraction?.totalCents ?? null,
-    vatCents: extraction?.vatCents ?? null,
-    vatRateBasisPoints: extraction?.vatRateBasisPoints ?? null,
-    currency: extraction?.currency ?? 'EUR',
+    supplierName: invoiceDetails?.supplier.name ?? null,
+    supplierVatNumber: invoiceDetails?.supplier.vatNumber ?? null,
+    supplierRegistrationNumber:
+      invoiceDetails?.supplier.registrationNumber ?? null,
+    supplierPennylaneId: toBigInt(invoiceDetails?.supplier.pennylaneId),
+    issuedOn: invoiceDetails?.issuedOn ?? null,
+    totalCents: invoiceDetails?.totalCents ?? null,
+    vatCents: invoiceDetails?.vatCents ?? null,
+    vatRateBasisPoints: invoiceDetails?.vatRateBasisPoints ?? null,
+    currency: invoiceDetails?.currency ?? 'EUR',
 
-    pennylaneSupplierId:
-      pennylane?.supplierId ??
-      (state.status === 'IMPORTING' ? state.supplierId : null),
-    pennylaneInvoiceId: pennylane?.invoiceId ?? null,
-    pennylaneTransactionId:
-      state.status === 'MATCHED' ? state.transactionId : null,
+    pennylaneSupplierId: toBigInt(pennylaneInfo?.supplierId),
+    pennylaneInvoiceId: toBigInt(pennylaneInfo?.invoiceId),
+    importedAt: pennylaneInfo?.importedAt ?? null,
 
-    failureReason: state.status === 'FAILED' ? state.reason : null,
+    issue:
+      state.status === 'FAILED' || state.status === 'MANUAL'
+        ? state.issue
+        : null,
   } satisfies Prisma.TicketUncheckedCreateInput;
 }
 
@@ -65,7 +69,8 @@ export function toTicket(row: TicketRow): Ticket {
     caption: row.caption,
     createdAt: row.createdAt,
     displayedReaction: row.displayedReaction,
-    state: toState(row),
+    recapMessageId: row.recapMessageId,
+    state: STATE_BUILDERS[row.status](row),
   });
 }
 
@@ -78,13 +83,15 @@ type StateBuilders = {
   [S in TicketStatus]: (row: TicketRow) => TicketStateOf<S>;
 };
 
-/** Fields shared by every status after extraction. */
-const extracted = (row: TicketRow) => ({ extraction: extractionOf(row) });
+/** Fields shared by every status after the reading. */
+const invoiceDetailsFieldsOf = (row: TicketRow) => ({
+  invoiceDetails: invoiceDetailsOf(row),
+});
 
 /** Fields shared by every status after the Pennylane import. */
-const imported = (row: TicketRow) => ({
-  ...extracted(row),
-  pennylane: pennylaneOf(row),
+const importFieldsOf = (row: TicketRow) => ({
+  ...invoiceDetailsFieldsOf(row),
+  pennylaneInfo: pennylaneInfoOf(row),
 });
 
 const STATE_BUILDERS: StateBuilders = {
@@ -92,46 +99,35 @@ const STATE_BUILDERS: StateBuilders = {
   DUPLICATE: () => ({ status: 'DUPLICATE' }),
   AWAITING_VALIDATION: (row) => ({
     status: 'AWAITING_VALIDATION',
-    ...extracted(row),
+    ...invoiceDetailsFieldsOf(row),
   }),
-  IMPORTING: (row) => ({
-    status: 'IMPORTING',
-    ...extracted(row),
-    supplierId: row.pennylaneSupplierId,
+  IMPORTING: (row) => ({ status: 'IMPORTING', ...invoiceDetailsFieldsOf(row) }),
+  CANCELLED: (row) => ({ status: 'CANCELLED', ...invoiceDetailsFieldsOf(row) }),
+  PENDING_MATCH: (row) => ({ status: 'PENDING_MATCH', ...importFieldsOf(row) }),
+  MANUAL: (row) => ({
+    status: 'MANUAL',
+    ...importFieldsOf(row),
+    issue: manualMatchingIssueOf(row),
   }),
-  CANCELLED: (row) => ({ status: 'CANCELLED', ...extracted(row) }),
-  PENDING_MATCH: (row) => ({ status: 'PENDING_MATCH', ...imported(row) }),
-  MANUAL: (row) => ({ status: 'MANUAL', ...imported(row) }),
-  MATCHED: (row) => ({
-    status: 'MATCHED',
-    ...imported(row),
-    transactionId: required(row, 'pennylaneTransactionId'),
-  }),
+  MATCHED: (row) => ({ status: 'MATCHED', ...importFieldsOf(row) }),
   FAILED: (row) => ({
     status: 'FAILED',
-    reason: required(row, 'failureReason'),
-    // a ticket can fail before or after extraction
-    extraction: row.totalCents === null ? null : extractionOf(row),
+    issue: required(row, 'issue'),
+    // a ticket can fail before or after the reading
+    invoiceDetails: row.totalCents === null ? null : invoiceDetailsOf(row),
   }),
 };
 
-function toState(row: TicketRow): TicketState {
-  return STATE_BUILDERS[row.status](row);
-}
-
-function extractionOf(row: TicketRow): Extraction {
-  return new Extraction({
+function invoiceDetailsOf(row: TicketRow): InvoiceDetails {
+  return new InvoiceDetails({
     supplier: {
       name: required(row, 'supplierName'),
       vatNumber: row.supplierVatNumber,
       registrationNumber: row.supplierRegistrationNumber,
-      known:
-        row.matchedSupplierId === null
+      pennylaneId:
+        row.supplierPennylaneId === null
           ? null
-          : {
-              id: row.matchedSupplierId,
-              name: required(row, 'matchedSupplierName'),
-            },
+          : Number(row.supplierPennylaneId),
     },
     issuedOn: required(row, 'issuedOn'),
     totalCents: required(row, 'totalCents'),
@@ -141,11 +137,35 @@ function extractionOf(row: TicketRow): Extraction {
   });
 }
 
-function pennylaneOf(row: TicketRow): PennylaneInfo {
+function pennylaneInfoOf(row: TicketRow): PennylaneInfo {
   return new PennylaneInfo(
-    required(row, 'pennylaneSupplierId'),
-    required(row, 'pennylaneInvoiceId'),
+    Number(required(row, 'pennylaneSupplierId')),
+    Number(required(row, 'pennylaneInvoiceId')),
+    required(row, 'importedAt'),
   );
+}
+
+function toBigInt(id: number | null | undefined): bigint | null {
+  return id === null || id === undefined ? null : BigInt(id);
+}
+
+const MANUAL_MATCHING_ISSUES: readonly ManualMatchingIssue[] = [
+  'invoice_not_in_pennylane',
+  'no_match_in_time',
+];
+
+function manualMatchingIssueOf(row: TicketRow): ManualMatchingIssue {
+  const issue = required(row, 'issue');
+  const manualMatchingIssue = MANUAL_MATCHING_ISSUES.find(
+    (known) => known === issue,
+  );
+  if (!manualMatchingIssue) {
+    throw new InconsistentTicketRowError(
+      row.id,
+      `status ${row.status} but issue is not a manual matching issue`,
+    );
+  }
+  return manualMatchingIssue;
 }
 
 function required<K extends keyof TicketRow>(

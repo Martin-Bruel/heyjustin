@@ -18,8 +18,8 @@ employee sees the progress through a reaction on their message.
 | **External id** | The user on their channel: phone number on WhatsApp (`33612345678`), user id on Discord. |
 | **Ticket** | One receipt sent by a user, followed from reception to accounting. |
 | **Source message** | The user's message carrying the receipt: channel + message id. Idempotency key, target of reactions and replies. |
-| **Extraction** | What the AI read on the receipt: supplier (name, VAT number and SIREN if printed, the matched Pennylane supplier if any), date, total (VAT included) and VAT in cents, VAT rate in basis points (if printed), currency. Owned by the `receipts` module. |
-| **Recap** | The message showing the extraction, with *Validate* / *Cancel* buttons. |
+| **Invoice details** | What the ticket's supplier invoice is made of (`InvoiceDetails`), recorded once from the reading of the receipt ([decision 019](decisions/019-invoice-details-owned-by-tickets.md)): the supplier the invoice goes to (the existing one as Pennylane has it, or a new one as read: name, VAT number, SIREN), date, total (VAT included) and VAT in cents, VAT rate in basis points (if printed), currency. Owned by the `tickets` module; `receipts` only gives the reading result (`Extraction`). |
+| **Recap** | The message showing the invoice details, with *Validate* / *Cancel* buttons. |
 | **Reaction** | The emoji put on the source message to show the ticket progress. |
 
 User-facing texts are in English, with day-first dates (en-GB format).
@@ -27,22 +27,22 @@ User-facing texts are in English, with day-first dates (en-GB format).
 ## Ticket lifecycle
 
 ```
-RECEIVED ──recordExtraction──▶ AWAITING_VALIDATION ──startImport──▶ IMPORTING ──recordPennylaneImport──▶ PENDING_MATCH
-  │                               │                                  │                                     │
-  ├──markAsDuplicate──▶ DUPLICATE  ├──cancel──▶ CANCELLED             │ recordImportSupplier (stays)        ├──matchTransaction──▶ MATCHED
-  └──fail──▶ FAILED ◀─────────────┴──────────────────────────────────┘ (fail)                              └──requireManualMatching──▶ MANUAL
+RECEIVED ──recordInvoiceDetails──▶ AWAITING_VALIDATION ──startImport──▶ IMPORTING ──recordPennylaneImport──▶ PENDING_MATCH
+  │                                   │                                  │                                     │
+  ├──markAsDuplicate──▶ DUPLICATE      ├──cancel──▶ CANCELLED             │                                     ├──matchTransaction──▶ MATCHED
+  └──fail──▶ FAILED ◀─────────────────┴──────────────────────────────────┘ (fail)                              └──requireManualMatching──▶ MANUAL
 ```
 
 | Status | Meaning | Data | Reaction |
 |---|---|---|---|
-| `RECEIVED` | File stored, extraction in progress | — | — ("is typing…") |
-| `AWAITING_VALIDATION` | Recap sent, waiting for the user | extraction | — (the recap) |
-| `IMPORTING` | Validated, Pennylane import in progress | extraction, Pennylane supplier id once it exists | — (the recap) |
-| `PENDING_MATCH` | Imported in Pennylane, bank transaction not there yet | extraction, Pennylane supplier + invoice ids | 🕓 |
-| `MATCHED` | Matched with a bank transaction (final) | + transaction id | ✅ |
-| `MANUAL` | No transaction found, to match by hand in Pennylane (final) | extraction, Pennylane ids | ⚠️ |
-| `FAILED` | Processing failed, the user must send it again (final) | reason, extraction if it got that far | ❌ |
-| `CANCELLED` | The user rejected the recap (final) | extraction | 🚫 |
+| `RECEIVED` | File stored, reading in progress | — | — ("is typing…") |
+| `AWAITING_VALIDATION` | Recap sent, waiting for the user | invoice details | — (the recap) |
+| `IMPORTING` | Validated, Pennylane import in progress | invoice details, Pennylane supplier id once it exists | — (the recap) |
+| `PENDING_MATCH` | Imported in Pennylane, bank transaction not there yet | invoice details, Pennylane supplier + invoice ids | 🕓 |
+| `MATCHED` | Matched with a bank transaction (final; which one, Pennylane keeps) | invoice details, Pennylane ids | ✅ |
+| `MANUAL` | Imported, the bank match left to the accountant, by hand in Pennylane (final; not to be sent again) | invoice details, Pennylane ids, issue (`invoice_not_in_pennylane` or `no_match_in_time`) | ⚠️ |
+| `FAILED` | Processing failed, the user must send it again (final) | issue (a fixed text, shown to the user), invoice details if it got that far | ❌ |
+| `CANCELLED` | The user rejected the recap (final) | invoice details | 🚫 |
 | `DUPLICATE` | Already sent before (final) | — | 🔁 |
 
 Source of truth in code: `tickets/models/ticket-state.ts` (data per status),
@@ -55,26 +55,33 @@ No reaction before the import: the conversation shows the progress
 1. A user sends a message on their channel. `messaging` normalizes it.
 2. `users` identifies the sender from (channel, external id); unknown senders
    are dropped there.
-3. `tickets` keeps messages with an image or PDF. Several receipts in one
-   message: none is processed, the user is asked to send one per message.
-   A format Pennylane refuses (HEIC, WebP…): the user is asked for a JPEG,
-   PNG or PDF.
+3. `tickets` keeps messages with exactly one file, of a type the AI reads
+   and Pennylane accepts (PDF, JPEG, PNG, GIF). Several files, whatever
+   their types: none is processed, the user is asked to send one receipt per
+   message. Another type (HEIC, WebP, a text…): the user is asked for a
+   JPEG, PNG or PDF. No file: ignored.
 4. The file is downloaded, the ticket is created `RECEIVED` with its file;
    the user sees "is typing…" until the recap (best-effort).
-5. The company's Pennylane suppliers are listed (no token or Pennylane
-   down → `FAILED`, ❌).
-6. Extraction, one AI call with the file and the suppliers
+5. `receipts` lists the company's Pennylane suppliers (no token or
+   Pennylane down → `FAILED`, ❌).
+6. Reading, one AI call with the file and the suppliers
    ([decision 010](decisions/010-ai-extraction.md)); the receipt is attached
    to an existing supplier or marked as new
-   ([decision 012](decisions/012-supplier-matching.md)): success →
-   `AWAITING_VALIDATION` and the recap is sent as a reply; failure or
-   rejection → `FAILED` with the reason, told as a reply (which also ends
+   ([decision 012](decisions/012-supplier-matching.md)): success → the
+   ticket records its invoice details, `AWAITING_VALIDATION`, and the recap is sent as a reply (its message id saved
+   on the ticket as soon as sent, alone, so any flow can rewrite it); failure or
+   rejection, or a recap that cannot be sent (the ticket could never be
+   answered) → `FAILED` with the issue, told as a reply (which also ends
    "is typing…"), then ❌ is shown.
 
-Rejected for now: credit notes and refunds, several VAT rates on one
+Rejected for now: a VAT rate that is not French or not printed (the invoice
+would be imported incomplete, [decision 016](decisions/016-bank-matching.md)),
+credit notes and refunds, several VAT rates on one
 receipt, several receipts in one document, missing or unreadable fields.
 
-A message already turned into a ticket (same source message) is ignored.
+A message already turned into a ticket (same source message) is ignored,
+before its file is downloaded. The replies to a rejected message (several
+files, unsupported type) are best-effort, like every message but the recap.
 
 ## Validating a receipt (implemented)
 
@@ -87,11 +94,31 @@ A message already turned into a ticket (same source message) is ignored.
    a double click imports once).
 3. *Cancel* → `CANCELLED`, 🚫, the recap says so.
 4. *Validate* → `IMPORTING`, the recap loses its buttons ("Importing…"), then:
-   the supplier is created in Pennylane if new (its id saved at once), the
-   file is uploaded, the supplier invoice is imported with the ticket id as
-   `external_reference` (a non-French or missing VAT rate: imported as
-   incomplete). Success → `PENDING_MATCH`, the recap says "Imported", 🕓 is shown;
+   the supplier is created in Pennylane if new, the file is uploaded, the
+   supplier invoice is imported with the ticket id as `external_reference`
+   (refused twice by Pennylane); an import cut halfway is not resumed
+   ([decision 020](decisions/020-import-runs-once.md)). Success → `PENDING_MATCH`, the recap says
+   "Imported", 🕓 is shown, and the bank match is tried at once;
    failure → `FAILED` with the reason, ❌, the recap asks to send it again.
+
+## Following the bank match (implemented)
+
+[Decision 016](decisions/016-bank-matching.md). Right after the import, then
+every 3 hours (`TicketMatchingJob`), company by company
+(`MatchTicketsService.matchCompany`):
+
+1. The company's `PENDING_MATCH` tickets and their Pennylane invoices are
+   read, then sorted into three groups:
+   - **already matched**: the invoice is reconciled in Pennylane (by the
+     accountant, or Pennylane itself) → `MATCHED`, ✅;
+   - **out of scope**: the invoice was deleted or archived in Pennylane, or
+     10 days passed since the import → `MANUAL` with that issue, told as a
+     reply (why, and not to send it again), then ⚠️;
+   - **awaiting a match**: the others.
+2. For those awaiting a match, the transactions of their receipt's day are
+   listed: a single debit of exactly the total, not matched yet and wanted by
+   no other ticket → matched through the API, `MATCHED`, ✅. Otherwise the
+   ticket waits for the next run.
 
 ## Modules
 
@@ -100,16 +127,17 @@ src/
 ├── messaging/   # generic transport: gateway + one strategy per app (discord/). Owns Channel.
 ├── users/       # users and their channel; identifies senders (UserMessagesService)
 ├── companies/   # companies and their secrets (Pennylane token, encrypted)
-├── tickets/     # the ticket lifecycle, from reception to the Pennylane import
-├── receipts/    # what a receipt is and how it is read: schema, prompt, rules. Owns Extraction.
+├── tickets/     # the ticket lifecycle and its InvoiceDetails, from reception to the bank match
+├── receipts/    # what a receipt is and how it is read: schema, prompt, rules. Gives an Extraction (a result).
 ├── ai/          # language models (@nestjs/ai): provider by config, generic document reading, no business
-├── pennylane/   # Pennylane API v2 client: suppliers, files, invoices; token passed per call, no business
-├── logging/     # JSON logger, per-flow log context, identifier hashing
+├── pennylane/   # Pennylane API v2: injectable services (suppliers, invoices, transactions), called with the company id; no business
+├── logging/     # JSON logger, per-flow log context
 └── prisma/      # database client
 ```
 
 Dependencies: `tickets → users → messaging`, `tickets → receipts → ai`,
-`tickets → companies`, `tickets → pennylane`, everyone → `prisma`. Each module
+`tickets → receipts → pennylane → companies`, `tickets → pennylane`,
+everyone → `prisma`. Each module
 exposes its public API in `index.ts`.
 
 ## Channels

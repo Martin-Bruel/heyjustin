@@ -41,8 +41,8 @@ export class SecretCipher {
       .join('.');
   }
 
-  decrypt(stored: string): string {
-    const [version, iv, tag, ciphertext] = stored.split('.');
+  decrypt(encryptedSecret: string): string {
+    const [version, iv, tag, ciphertext] = encryptedSecret.split('.');
     if (version !== VERSION || !iv || !tag || ciphertext === undefined) {
       throw new UndecryptableSecretError();
     }

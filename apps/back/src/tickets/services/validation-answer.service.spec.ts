@@ -1,72 +1,25 @@
+import { Logger } from '@nestjs/common';
 import { MessagingGateway } from '../../messaging/index.js';
+import { PennylaneApiError } from '../../pennylane/index.js';
 import {
-  type NewPennylaneSupplier,
-  PennylaneApiError,
-  type PennylaneInvoicesService,
-  type PennylaneSuppliersService,
-  type SupplierInvoiceImport,
-} from '../../pennylane/index.js';
-import { Extraction, type ExtractedSupplier } from '../../receipts/index.js';
+  InvoiceDetails,
+  type InvoiceSupplier,
+} from '../models/invoice-details.js';
 import type { User } from '../../users/index.js';
 import { SourceMessage } from '../models/source-message.js';
 import { Ticket } from '../models/ticket.js';
 import { TicketFile } from '../models/ticket-file.js';
 import {
-  fakeCompanies,
+  fakePennylane,
   fakeUsers,
   inMemoryTickets,
   RecordingStrategy,
 } from '../testing/ticket-fakes.js';
 import { ImportTicketService } from './import-ticket.service.js';
+import { MatchTicketsService } from './match-tickets.service.js';
 import { TicketNotifierService } from './ticket-notifier.service.js';
 import { TicketReactionService } from './ticket-reaction.service.js';
 import { ValidationAnswerService } from './validation-answer.service.js';
-
-// --- Fakes: only the edges (database, Pennylane, the messaging app) ---
-
-/** Pennylane is an edge: faked by its services (their own spec fakes HTTP). */
-function fakePennylane(
-  options: {
-    importError?: PennylaneApiError;
-    uploadError?: PennylaneApiError;
-    /** the invoice a previous attempt left, found by external reference */
-    existingInvoice?: number;
-  } = {},
-) {
-  const created: NewPennylaneSupplier[] = [];
-  const imports: SupplierInvoiceImport[] = [];
-  let uploads = 0;
-  const suppliers = {
-    list: async () => [],
-    create: async (_token: string, supplier: NewPennylaneSupplier) => {
-      created.push(supplier);
-      return { id: 99, ...supplier };
-    },
-  } satisfies Record<keyof PennylaneSuppliersService, unknown>;
-  const invoices = {
-    uploadFile: async () => {
-      uploads++;
-      if (options.uploadError) throw options.uploadError;
-      return 10;
-    },
-    importSupplierInvoice: async (
-      _token: string,
-      invoice: SupplierInvoiceImport,
-    ) => {
-      imports.push(invoice);
-      if (options.importError) throw options.importError;
-      return 20;
-    },
-    findByExternalReference: async () => options.existingInvoice ?? null,
-  } satisfies Record<keyof PennylaneInvoicesService, unknown>;
-  return {
-    suppliers: suppliers as unknown as PennylaneSuppliersService,
-    invoices: invoices as unknown as PennylaneInvoicesService,
-    created,
-    imports,
-    uploads: () => uploads,
-  };
-}
 
 // --- Setup ---
 
@@ -78,24 +31,24 @@ const alice: User = {
 };
 const bob: User = { ...alice, id: 'u2', externalId: 'discord-bob' };
 
-const easyJet: ExtractedSupplier = {
-  name: 'easyJet Airline Company Limited',
+const easyJet: InvoiceSupplier = {
+  pennylaneId: 7,
+  name: 'easyJet',
   vatNumber: 'GB745360068',
   registrationNumber: null,
-  known: { id: '7', name: 'easyJet' },
 };
-const newSupplier: ExtractedSupplier = {
+const newSupplier: InvoiceSupplier = {
   name: 'Boulangerie Paul',
   vatNumber: 'FR40123456789',
   registrationNumber: '123456789',
-  known: null,
+  pennylaneId: null,
 };
 
-const extractionWith = (
-  supplier: ExtractedSupplier = easyJet,
+const invoiceDetailsWith = (
+  supplier: InvoiceSupplier = easyJet,
   vatRateBasisPoints: number | null = 2000,
 ) =>
-  new Extraction({
+  new InvoiceDetails({
     supplier,
     issuedOn: new Date('2026-11-20'),
     totalCents: 1200,
@@ -107,7 +60,7 @@ const extractionWith = (
 const RECAP = 'recap-1';
 
 async function setup(
-  extraction = extractionWith(),
+  invoiceDetails = invoiceDetailsWith(),
   pennylaneOptions: Parameters<typeof fakePennylane>[0] = {},
 ) {
   const tickets = inMemoryTickets();
@@ -117,17 +70,23 @@ async function setup(
     fakeUsers([alice, bob]),
   );
   const reactions = new TicketReactionService(tickets.repository, notifier);
-  const pennylane = fakePennylane(pennylaneOptions);
+  const pennylaneFake = fakePennylane(pennylaneOptions);
   const importTicket = new ImportTicketService(
     tickets.repository,
-    fakeCompanies('company-token'),
-    pennylane.suppliers,
-    pennylane.invoices,
+    pennylaneFake.suppliers,
+    pennylaneFake.invoices,
     reactions,
   );
   const service = new ValidationAnswerService(
     tickets.repository,
     importTicket,
+    new MatchTicketsService(
+      tickets.repository,
+      pennylaneFake.invoices,
+      pennylaneFake.transactions,
+      notifier,
+      reactions,
+    ),
     notifier,
     reactions,
   );
@@ -139,7 +98,8 @@ async function setup(
     userId: alice.id,
     source: new SourceMessage('DISCORD', 'm1'),
   });
-  ticket.recordExtraction(extraction);
+  ticket.recordInvoiceDetails(invoiceDetails);
+  ticket.recordRecapMessage(RECAP);
   await tickets.repository.add(
     ticket,
     new TicketFile('application/pdf', 'r.pdf', Buffer.from('pdf')),
@@ -150,7 +110,7 @@ async function setup(
     importTicket,
     tickets,
     discord,
-    pennylane,
+    pennylaneFake,
     stored: () => tickets.stored('t1')!,
   };
 }
@@ -162,16 +122,16 @@ const unavailable = (path: string) =>
 
 describe('ValidationAnswerService', () => {
   it('imports a validated receipt to its existing supplier', async () => {
-    const { service, stored, pennylane, discord } = await setup();
+    const { service, stored, pennylaneFake, discord } = await setup();
 
-    await service.answer(alice, 'validate', 't1', RECAP);
+    await service.answer(alice, 'validate', 't1');
 
     expect(stored().state).toMatchObject({
       status: 'PENDING_MATCH',
-      pennylane: { supplierId: '7', invoiceId: '20' },
+      pennylaneInfo: { supplierId: 7, invoiceId: 20 },
     });
-    expect(pennylane.created).toEqual([]);
-    expect(pennylane.imports).toEqual([
+    expect(pennylaneFake.created).toEqual([]);
+    expect(pennylaneFake.imports).toEqual([
       {
         fileAttachmentId: 10,
         supplierId: 7,
@@ -180,7 +140,6 @@ describe('ValidationAnswerService', () => {
         vatCents: 200,
         currency: 'EUR',
         vatRate: 'FR_200',
-        incomplete: false,
         externalReference: 't1',
       },
     ]);
@@ -195,133 +154,136 @@ describe('ValidationAnswerService', () => {
   });
 
   it('creates a new supplier with the identifiers read', async () => {
-    const { service, stored, pennylane } = await setup(
-      extractionWith(newSupplier),
+    const { service, stored, pennylaneFake } = await setup(
+      invoiceDetailsWith(newSupplier),
     );
 
-    await service.answer(alice, 'validate', 't1', RECAP);
+    await service.answer(alice, 'validate', 't1');
 
-    expect(pennylane.created).toEqual([
+    expect(pennylaneFake.created).toEqual([
       {
         name: 'Boulangerie Paul',
         vatNumber: 'FR40123456789',
         regNo: '123456789',
       },
     ]);
-    expect(pennylane.imports[0].supplierId).toBe(99);
+    expect(pennylaneFake.imports[0].supplierId).toBe(99);
     expect(stored().state).toMatchObject({
       status: 'PENDING_MATCH',
-      pennylane: { supplierId: '99' },
+      pennylaneInfo: { supplierId: 99 },
     });
   });
 
-  it('imports a rate Pennylane does not know as incomplete', async () => {
-    const { service, pennylane } = await setup(extractionWith(easyJet, 1900));
+  it('fails before any write on a rate the reading should have refused (a bug)', async () => {
+    const error = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => {});
+    const { service, stored, pennylaneFake } = await setup(
+      invoiceDetailsWith(easyJet, 1900),
+    );
 
-    await service.answer(alice, 'validate', 't1', RECAP);
+    await service.answer(alice, 'validate', 't1');
 
-    expect(pennylane.imports[0]).toMatchObject({
-      vatRate: 'mixed',
-      incomplete: true,
+    expect(stored().state).toMatchObject({
+      status: 'FAILED',
+      issue: 'Could not import into Pennylane',
     });
+    expect(pennylaneFake.created).toEqual([]);
+    expect(pennylaneFake.uploads()).toBe(0);
+    expect(pennylaneFake.imports).toEqual([]);
+    // an incident, not a known failure
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('matches at once a payment already in the bank', async () => {
+    const { service, stored, pennylaneFake, discord } = await setup(
+      invoiceDetailsWith(),
+      {
+        transactions: [
+          {
+            id: 500,
+            date: '2026-11-20',
+            amountCents: -1200,
+            currency: 'EUR',
+            label: 'CB EASYJET',
+            outstandingCents: 1200,
+          },
+        ],
+      },
+    );
+
+    await service.answer(alice, 'validate', 't1');
+
+    expect(stored().state).toMatchObject({
+      status: 'MATCHED',
+    });
+    expect(pennylaneFake.matches).toEqual([
+      { invoiceId: 20, transactionId: 500 },
+    ]);
+    expect(discord.reactions.map((r) => r.emoji)).toEqual(['🕓', '✅']);
   });
 
   it('cancels without importing', async () => {
-    const { service, stored, pennylane, discord } = await setup();
+    const { service, stored, pennylaneFake, discord } = await setup();
 
-    await service.answer(alice, 'cancel', 't1', RECAP);
+    await service.answer(alice, 'cancel', 't1');
 
     expect(stored().status).toBe('CANCELLED');
-    expect(pennylane.uploads()).toBe(0);
+    expect(pennylaneFake.uploads()).toBe(0);
     expect(discord.edits).toHaveLength(1);
     expect(discord.edits[0].text).toContain('🚫 Cancelled.');
     expect(discord.reactions.map((r) => r.emoji)).toEqual(['🚫']);
   });
 
   it('imports once on a double click', async () => {
-    const { service, pennylane, stored } = await setup();
+    const { service, pennylaneFake, stored } = await setup();
 
     await Promise.all([
-      service.answer(alice, 'validate', 't1', RECAP),
-      service.answer(alice, 'validate', 't1', RECAP),
+      service.answer(alice, 'validate', 't1'),
+      service.answer(alice, 'validate', 't1'),
     ]);
 
-    expect(pennylane.imports).toHaveLength(1);
+    expect(pennylaneFake.imports).toHaveLength(1);
     expect(stored().status).toBe('PENDING_MATCH');
   });
 
   it("ignores a click on another user's ticket, or an answered one", async () => {
-    const { service, stored, pennylane, discord } = await setup();
+    const { service, stored, pennylaneFake, discord } = await setup();
 
-    await service.answer(bob, 'validate', 't1', RECAP);
-    await service.answer(alice, 'validate', 'unknown', RECAP);
+    await service.answer(bob, 'validate', 't1');
+    await service.answer(alice, 'validate', 'unknown');
     expect(stored().status).toBe('AWAITING_VALIDATION');
 
-    await service.answer(alice, 'cancel', 't1', RECAP);
-    await service.answer(alice, 'validate', 't1', RECAP);
+    await service.answer(alice, 'cancel', 't1');
+    await service.answer(alice, 'validate', 't1');
 
     expect(stored().status).toBe('CANCELLED');
-    expect(pennylane.uploads()).toBe(0);
+    expect(pennylaneFake.uploads()).toBe(0);
     expect(discord.edits).toHaveLength(1);
   });
 
   it('fails the ticket when Pennylane is down, keeping the supplier created', async () => {
-    const { service, stored, discord, pennylane } = await setup(
-      extractionWith(newSupplier),
+    const { service, stored, discord, pennylaneFake } = await setup(
+      invoiceDetailsWith(newSupplier),
       { uploadError: unavailable('/file_attachments') },
     );
 
-    await service.answer(alice, 'validate', 't1', RECAP);
+    await service.answer(alice, 'validate', 't1');
 
     expect(stored().state).toMatchObject({
       status: 'FAILED',
-      reason: 'Pennylane unavailable',
+      issue: 'Pennylane unavailable',
     });
-    expect(pennylane.created).toHaveLength(1);
+    expect(pennylaneFake.created).toHaveLength(1);
     expect(discord.edits.at(-1)?.text).toContain(
       '❌ Not imported: Pennylane unavailable. Please send the receipt again.',
     );
     expect(discord.reactions.map((r) => r.emoji)).toEqual(['❌']);
   });
 
-  it('does not create the supplier again when the import is run again', async () => {
-    const { importTicket, tickets, stored, pennylane } = await setup(
-      extractionWith(newSupplier),
-    );
-    // a previous attempt stopped after creating the supplier
-    const ticket = stored();
-    ticket.startImport();
-    ticket.recordImportSupplier('99');
-    await tickets.repository.save(ticket);
-
-    await importTicket.import(stored());
-
-    expect(pennylane.created).toEqual([]);
-    expect(pennylane.imports[0].supplierId).toBe(99);
-    expect(stored().status).toBe('PENDING_MATCH');
-  });
-
-  it('reuses the invoice a previous attempt created', async () => {
-    const { service, stored } = await setup(extractionWith(), {
-      importError: new PennylaneApiError('rejected', {
-        method: 'POST',
-        path: '/supplier_invoices/import',
-        status: 422,
-        details: { message: 'External reference has already been taken' },
-      }),
-      existingInvoice: 31,
-    });
-
-    await service.answer(alice, 'validate', 't1', RECAP);
-
-    expect(stored().state).toMatchObject({
-      status: 'PENDING_MATCH',
-      pennylane: { invoiceId: '31' },
-    });
-  });
-
-  it('fails on a rejected import with no invoice behind it', async () => {
-    const { service, stored } = await setup(extractionWith(), {
+  it('fails when Pennylane rejects the import (e.g. imported already)', async () => {
+    const { service, stored } = await setup(invoiceDetailsWith(), {
       importError: new PennylaneApiError('rejected', {
         method: 'POST',
         path: '/supplier_invoices/import',
@@ -329,11 +291,11 @@ describe('ValidationAnswerService', () => {
       }),
     });
 
-    await service.answer(alice, 'validate', 't1', RECAP);
+    await service.answer(alice, 'validate', 't1');
 
     expect(stored().state).toMatchObject({
       status: 'FAILED',
-      reason: 'Pennylane rejected the request',
+      issue: 'Pennylane rejected the request',
     });
   });
 });

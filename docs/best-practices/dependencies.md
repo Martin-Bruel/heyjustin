@@ -22,16 +22,25 @@ objects already keeps infrastructure types out of the services.
 
 ## Services
 
-- One service per use case (`ReceiveTicketService`, `ExtractTicketService`),
+- One service per use case (`ReceiveTicketService`, `ImportTicketService`),
   not one big `TicketService`: each file does one thing, its dependencies are
   exactly what it needs, tests stay small.
 - Services are default-scoped singletons, instantiated once at startup: the
   number of services has no runtime cost. Never use `Scope.REQUEST` unless
   required: the scope propagates to every dependent provider.
 - Keep the call graph between services acyclic.
+- **Credentials of one tenant among several** (an API token per customer):
+  singleton services, the tenant id passed to each call
+  (`invoicesService.findInvoiceStatusByIds(companyId, ids)`), the credentials resolved in
+  one place (the API client). Not request-scoped or durable providers (they
+  need an HTTP request; events and jobs have none), not the tenant in the
+  async context (implicit: a job looping over tenants can call with the
+  wrong one).
 - Presentation of a concept for an external system (message texts, emoji,
   button ids) lives in one service/file (`TicketNotifierService` +
-  `ticket-messages.ts`), not spread over the flows.
+  `ticket-messages.ts`), not spread over the flows. A format written in one
+  place and read back in another (a button id) is one object that does
+  both (`ValidationButton`: `id` and `fromId`).
 
 ## Naming injected dependencies
 

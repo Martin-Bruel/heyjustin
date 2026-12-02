@@ -17,8 +17,9 @@ function fakeDiscord() {
       params: Parameters<DiscordClient['sendDirectMessage']>[0],
     ) => {
       calls.sent.push(params);
+      return `sent-${calls.sent.length}`;
     },
-    setOwnReaction: async (
+    replaceOwnReaction: async (
       userId: string,
       messageId: string,
       emoji: string | null,
@@ -72,7 +73,7 @@ describe('DiscordStrategy', () => {
     const discord = fakeDiscord();
     const strategy = new DiscordStrategy(discord.client);
 
-    await strategy.send({
+    const sentMessageId = await strategy.send({
       recipientId: 'alice',
       text: 'hi',
       replyToMessageId: 'm1',
@@ -91,6 +92,7 @@ describe('DiscordStrategy', () => {
         buttons: undefined,
       },
     ]);
+    expect(sentMessageId).toBe('sent-1');
     expect(discord.calls.reactions).toEqual([['alice', 'm1', '✅']]);
   });
 });

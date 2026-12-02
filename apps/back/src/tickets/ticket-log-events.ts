@@ -7,24 +7,33 @@ export const TICKET_LOG_EVENTS = {
   messageRejected: 'ticket.message.rejected',
   duplicateDelivery: 'ticket.duplicate_delivery',
   created: 'ticket.created',
+  /** every saved status change; `issue` when FAILED or MANUAL */
   statusChanged: 'ticket.status.changed',
-  extractionSucceeded: 'ticket.extraction.succeeded',
+  /** an unknown error while extracting: an incident */
   extractionFailed: 'ticket.extraction.failed',
-  /** the company's Pennylane suppliers could not be loaded: no extraction */
-  suppliersUnavailable: 'ticket.suppliers.unavailable',
-  /** debug only: supplier and amounts are customers' financial data */
-  extractionContent: 'ticket.extraction.content',
   /** the "is typing…" indicator failed; the flow went on */
   processingNotShown: 'ticket.processing.not_shown',
-  /** the failure reply could not be sent; the ❌ reaction still shows it */
-  failureNotReported: 'ticket.failure.not_reported',
+  /** the FAILED or MANUAL reply could not be sent; the reaction still shows it */
+  issueNotReported: 'ticket.issue.not_reported',
   validationRequested: 'ticket.validation.requested',
+  /** the recap could not be sent: the ticket is FAILED (it could never be answered) */
+  recapNotSent: 'ticket.recap.not_sent',
+  /** a reply to a rejected message (several files, unsupported type) could not be sent */
+  replyNotSent: 'ticket.reply.not_sent',
   /** a click on a recap that is not this user's, or already answered */
   clickIgnored: 'ticket.click.ignored',
   importSucceeded: 'ticket.import.succeeded',
   importFailed: 'ticket.import.failed',
-  /** the invoice was already in Pennylane (a previous attempt): reused */
-  importRecovered: 'ticket.import.recovered',
+  /** PENDING_MATCH → MATCHED by us (`transactionId`: which one, logged only) */
+  matchSucceeded: 'ticket.match.succeeded',
+  /** a matching attempt failed (Pennylane down…): retried next run */
+  matchFailed: 'ticket.match.failed',
+  matchingRunDone: 'ticket.matching.run_done',
+  matchingRunSkipped: 'ticket.matching.run_skipped',
+  /** a company's matching is running already (the job and an import at once): skipped */
+  matchSkipped: 'ticket.match.skipped',
+  /** a reaction could not be shown; the status is saved */
+  reactionNotUpdated: 'ticket.reaction.not_updated',
   /** the recap could not be rewritten; the ticket went on */
   recapUpdateFailed: 'ticket.recap.update_failed',
   reactionUpdated: 'ticket.reaction.updated',

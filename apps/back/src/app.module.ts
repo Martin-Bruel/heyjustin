@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { CompaniesModule } from './companies/index.js';
 import { appConfig } from './config/index.js';
 import { LoggingModule } from './logging/index.js';
@@ -11,6 +12,8 @@ import { TicketsModule } from './tickets/index.js';
     // (ConfigModule.forFeature), appConfig is shared by everyone
     ConfigModule.forRoot({ isGlobal: true, load: [appConfig] }),
     LoggingModule,
+    // runs the @Cron jobs (bank matching), in memory: one app instance
+    ScheduleModule.forRoot(),
     // creates the default company at startup when PENNYLANE_API_TOKEN is set
     CompaniesModule,
     TicketsModule,

@@ -38,8 +38,8 @@ describe('TicketClickHandler', () => {
     await handler.handle(click('ticket:cancel:t2'), alice);
 
     expect(answers).toEqual([
-      [alice, 'validate', 't1', 'recap-1'],
-      [alice, 'cancel', 't2', 'recap-1'],
+      [alice, 'validate', 't1'],
+      [alice, 'cancel', 't2'],
     ]);
   });
 

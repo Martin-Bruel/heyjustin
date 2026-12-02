@@ -32,6 +32,7 @@ class RecordingStrategy extends ChannelStrategy {
   }
   async send(message: Omit<OutgoingMessage, 'channel'>) {
     this.sent.push(message);
+    return `sent-${this.sent.length}`;
   }
   async react(update: Omit<ReactionUpdate, 'channel'>) {
     this.reactions.push(update);

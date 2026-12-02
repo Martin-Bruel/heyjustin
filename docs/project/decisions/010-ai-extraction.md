@@ -17,8 +17,11 @@ local model.
   `ReceiptReading`. No multi-step pipeline until measurements show a need.
 - **The AI reports facts, the code decides**: `ReceiptReading` (amounts in
   currency units, nullable fields, `documentKind`, `receiptCount`,
-  `vatRates`) is kept apart from `Extraction`; `toExtraction` applies the
-  rules and converts to cents.
+  `vatRates`) is kept apart from `Extraction`;
+  `toExtraction` applies every rule and converts to cents, with the
+  supplier as printed; `ReceiptReaderService.read` then swaps in the
+  company's existing supplier when there is one (2026-12-01: one place for
+  the checks, the printed supplier name is always required).
 - **Rejected for now**: credit notes and refunds (`credit_note`, negative
   amounts), several distinct VAT rates, several receipts in one document,
   any missing or unreadable field, a date after tomorrow.
@@ -30,9 +33,13 @@ local model.
     and does not export the raw `AiService`. Models are named by role
     (`AI_MODELS.extraction`).
   - `receipts` is the business of a receipt: schema, prompt, the rules
-    (`toExtraction`) and `Extraction`. Stateless, never imports `tickets`
-    (it reads any document, e.g. a `TicketFile`).
-  - `tickets` keeps the lifecycle: it calls `ReceiptReaderService.read(file)`.
+    (`toExtraction`), the company's supplier it
+    comes from, and `Extraction` (a result: since 2026-12-02 the ticket
+    keeps its own `InvoiceDetails`, decision 019). Stateless, never imports `tickets` (it
+    reads any document, e.g. a `TicketFile`); since 2026-12-01 it lists the
+    company's suppliers itself (`pennylane`).
+  - `tickets` keeps the lifecycle: `ReceiveTicketService` calls
+    `ReceiptReaderService.read(file, companyId)` (decision 019).
   Prompts and schemas never go into `ai`: each new AI use would add its
   business to a technical module.
 - **Provider by config**: `AI_PROVIDER` (`mistral` | `openai-compatible`),
@@ -65,10 +72,18 @@ local model.
 - **Two logs for one failed reading, on purpose** (an exception to "one
   error, one log" of logging.md): `ai.document.read_failed` /
   `ai.document.invalid_answer` is the technical incident, with the provider's
-  details only `ai` can read; `ticket.extraction.failed` is the business
-  outcome (the ticket becomes `FAILED`), with the ticket's log context. They
-  answer different questions (is the provider healthy? how many receipts
-  fail?).
+  details only `ai` can read; `receipt.reading.failed` is the business
+  outcome, with the reason and the ticket's log context. They answer
+  different questions (is the provider healthy? how many receipts fail?).
+  Since 2026-12-01, `ReceiptReaderService` turns every known failure (a
+  refused receipt, the AI, Pennylane listing the suppliers) into one
+  `ReceiptReadingError` whose message is safe to show, and logs it;
+  `tickets` only tells a known failure from an incident
+  (`ticket.extraction.failed`, an error). The reader also logs its success
+  (`receipt.reading.succeeded`, with `durationMs` and `supplierMatched`) and,
+  in debug, the extracted content (`receipt.reading.content`); before, the
+  ticket logged them (`ticket.extraction.succeeded` / `.content`, renamed:
+  dashboards filtering on them must follow).
 
 ## Consequences
 

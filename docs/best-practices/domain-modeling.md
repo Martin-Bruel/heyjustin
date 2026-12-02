@@ -19,15 +19,15 @@ discriminated union instead of nullable fields:
 ```ts
 type TicketState =
   | { status: 'RECEIVED' }
-  | { status: 'AWAITING_VALIDATION'; extraction: Extraction }
-  | { status: 'MATCHED'; extraction: Extraction; pennylane: PennylaneInfo; transactionId: string };
+  | { status: 'AWAITING_VALIDATION'; invoiceDetails: InvoiceDetails }
+  | { status: 'MATCHED'; invoiceDetails: InvoiceDetails; pennylaneInfo: PennylaneInfo };
 
 type TicketStatus = TicketState['status'];
 type TicketStateOf<S extends TicketStatus> = Extract<TicketState, { status: S }>;
 ```
 
 Data present in every status stays on the entity; status-dependent data goes
-in `state`. **Why:** an inconsistent entity (MATCHED without a transaction)
+in `state`. **Why:** an inconsistent entity (MATCHED without its Pennylane invoice)
 cannot be written, and after `if (state.status === 'MATCHED')` TypeScript knows
 which fields exist. No `!` needed.
 
@@ -42,7 +42,7 @@ after the entity methods:
 
 ```ts
 export const TICKET_TRANSITIONS = {
-  recordExtraction: ['RECEIVED'],
+  recordInvoiceDetails: ['RECEIVED'],
   fail: ['RECEIVED', 'AWAITING_VALIDATION'],
 } as const satisfies Record<string, readonly TicketStatus[]>;
 ```
@@ -52,12 +52,12 @@ allowed sources, so each method gets typed data:
 
 ```ts
 fail(reason: string) {
-  const state = this.assertTransitionAllowed('fail'); // RECEIVED | AWAITING_VALIDATION
-  this._state = { status: 'FAILED', reason, extraction: state.status === 'RECEIVED' ? null : state.extraction };
+  const state = this.stateAllowing('fail'); // RECEIVED | AWAITING_VALIDATION | IMPORTING
+  this._state = { status: 'FAILED', reason, invoiceDetails: state.status === 'RECEIVED' ? null : state.invoiceDetails };
 }
 ```
 
-- Method names are explicit verbs (`recordExtraction`, `matchTransaction`,
+- Method names are explicit verbs (`recordInvoiceDetails`, `matchTransaction`,
   `requireManualMatching`), not past participles (`extracted`) that read like booleans.
 - Adding a source status to the table widens the state type: TypeScript
   points at what the method must now handle.
@@ -82,7 +82,7 @@ Use `switch` with a `never` default only when a table does not fit.
 Group values that only make sense together into an immutable class, with
 validation in the constructor and `equals()` when compared:
 
-- `Extraction` (supplier, date, amounts, currency): validates VAT ≤ total;
+- `InvoiceDetails` (supplier, date, amounts, currency): validates VAT ≤ total;
 - `SourceMessage` (channel + message id): an id is meaningless without its channel.
 
 **Why:** fields cannot be half-set, rules live in one place, names say what

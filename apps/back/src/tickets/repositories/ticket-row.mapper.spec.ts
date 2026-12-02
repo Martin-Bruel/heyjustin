@@ -1,17 +1,17 @@
 import { SourceMessage } from '../models/source-message.js';
 import type { Ticket as TicketRow } from '../../prisma/index.js';
-import { Extraction } from '../../receipts/index.js';
+import { InvoiceDetails } from '../models/invoice-details.js';
 import { PennylaneInfo } from '../models/pennylane-info.js';
 import { Ticket } from '../models/ticket.js';
 import { InconsistentTicketRowError } from './inconsistent-ticket-row.error.js';
 import { toTicket, toTicketRow } from './ticket-row.mapper.js';
 
-const extraction = new Extraction({
+const invoiceDetails = new InvoiceDetails({
   supplier: {
+    pennylaneId: 42,
     name: 'Acme SAS',
     vatNumber: 'FR40123456789',
     registrationNumber: '123456789',
-    known: { id: '42', name: 'Acme' },
   },
   issuedOn: new Date('2026-11-01'),
   totalCents: 1200,
@@ -19,7 +19,7 @@ const extraction = new Extraction({
   vatRateBasisPoints: 2000,
   currency: 'EUR',
 });
-const pennylane = new PennylaneInfo('sup_1', 'inv_1');
+const pennylaneInfo = new PennylaneInfo(1, 2, new Date('2026-11-21T10:00:00Z'));
 
 const newTicket = () =>
   Ticket.create({
@@ -48,38 +48,50 @@ describe('ticket row mapper', () => {
 
   it('round-trips a MATCHED ticket with all its data', () => {
     const ticket = newTicket();
-    ticket.recordExtraction(extraction);
+    ticket.recordInvoiceDetails(invoiceDetails);
     ticket.startImport();
-    ticket.recordPennylaneImport(pennylane);
-    ticket.matchTransaction('tx_1');
+    ticket.recordPennylaneImport(pennylaneInfo);
+    ticket.matchTransaction();
     ticket.markReactionAsDisplayed('MATCHED');
+    ticket.recordRecapMessage('recap-1');
 
     const restored = toTicket(asRow(ticket));
 
     expect(restored.state).toEqual(ticket.state);
     expect(restored.displayedReaction).toBe('MATCHED');
+    expect(restored.recapMessageId).toBe('recap-1');
     expect(restored.caption).toBe('lunch');
   });
 
-  it('round-trips an IMPORTING ticket, before and after its supplier', () => {
+  it('round-trips an IMPORTING ticket', () => {
     const ticket = newTicket();
-    ticket.recordExtraction(extraction);
+    ticket.recordInvoiceDetails(invoiceDetails);
     ticket.startImport();
     expect(toTicket(asRow(ticket)).state).toEqual(ticket.state);
-
-    ticket.recordImportSupplier('42');
-    const row = asRow(ticket);
-    expect(row.pennylaneSupplierId).toBe('42');
-    expect(toTicket(row).state).toEqual(ticket.state);
   });
 
-  it('round-trips a FAILED ticket, with or without extraction', () => {
+  it('round-trips a MANUAL ticket with its issue', () => {
+    const ticket = newTicket();
+    ticket.recordInvoiceDetails(invoiceDetails);
+    ticket.startImport();
+    ticket.recordPennylaneImport(pennylaneInfo);
+    ticket.requireManualMatching('no_match_in_time');
+
+    const row = asRow(ticket);
+    expect(row.issue).toBe('no_match_in_time');
+    expect(toTicket(row).state).toEqual(ticket.state);
+    expect(() => toTicket({ ...row, issue: 'Pennylane unavailable' })).toThrow(
+      /not a manual matching issue/,
+    );
+  });
+
+  it('round-trips a FAILED ticket, with or without invoiceDetails', () => {
     const early = newTicket();
     early.fail('unreadable');
     expect(toTicket(asRow(early)).state).toEqual(early.state);
 
     const late = newTicket();
-    late.recordExtraction(extraction);
+    late.recordInvoiceDetails(invoiceDetails);
     late.fail('pennylane down');
     expect(toTicket(asRow(late)).state).toEqual(late.state);
   });
@@ -91,13 +103,5 @@ describe('ticket row mapper', () => {
     };
     expect(() => toTicket(row)).toThrow(InconsistentTicketRowError);
     expect(() => toTicket(row)).toThrow(/status MATCHED but supplierName/);
-  });
-
-  it('rejects a matched supplier without its name', () => {
-    const ticket = newTicket();
-    ticket.recordExtraction(extraction);
-    const row: TicketRow = { ...asRow(ticket), matchedSupplierName: null };
-
-    expect(() => toTicket(row)).toThrow(/matchedSupplierName/);
   });
 });

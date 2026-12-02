@@ -1,7 +1,7 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { ButtonClick } from '../../messaging/index.js';
 import { type User, UserMessagesService } from '../../users/index.js';
-import { parseValidationButtonId } from '../services/ticket-messages.js';
+import { ValidationButton } from '../models/validation-button.js';
 import { ValidationAnswerService } from '../services/validation-answer.service.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 
@@ -26,8 +26,8 @@ export class TicketClickHandler implements OnModuleInit {
   }
 
   async handle(click: ButtonClick, sender: User): Promise<void> {
-    const button = parseValidationButtonId(click.buttonId);
-    if (!button) {
+    const validationButton = ValidationButton.fromId(click.buttonId);
+    if (!validationButton) {
       this.logger.debug('Click on another button ignored', {
         event: TICKET_LOG_EVENTS.clickIgnored,
         reason: 'not_a_recap_button',
@@ -36,9 +36,8 @@ export class TicketClickHandler implements OnModuleInit {
     }
     await this.validationAnswerService.answer(
       sender,
-      button.answer,
-      button.ticketId,
-      click.messageId,
+      validationButton.answer,
+      validationButton.ticketId,
     );
   }
 }

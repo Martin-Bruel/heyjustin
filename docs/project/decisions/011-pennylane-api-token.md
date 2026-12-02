@@ -29,7 +29,8 @@ serves several companies.
 - **Two modules**: `companies` (the company and its secrets, Prisma only)
   and `pennylane` (the HTTP API, technical, no business, no storage: each
   call takes the token). `tickets` will use both. Moving to OAuth later only
-  changes where the token comes from.
+  changes where the token comes from. Since [018](018-pennylane-injectable-services.md),
+  every call takes the company id, and the client reads its token.
 - **HTTP**: native `fetch` under a `@nestjs/resilience` policy (the
   library `@nestjs/ai` already uses), no axios: retry, a circuit breaker
   shared by every company (opened by 5xx, timeouts and network errors only,

@@ -7,16 +7,17 @@ import { ReceiptsModule } from '../receipts/index.js';
 import { UsersModule } from '../users/index.js';
 import { TicketClickHandler } from './handlers/ticket-click.handler.js';
 import { TicketMessageHandler } from './handlers/ticket-message.handler.js';
+import { TicketMatchingJob } from './jobs/ticket-matching.job.js';
 import { TicketRepository } from './repositories/ticket.repository.js';
-import { ExtractTicketService } from './services/extract-ticket.service.js';
 import { ImportTicketService } from './services/import-ticket.service.js';
+import { MatchTicketsService } from './services/match-tickets.service.js';
 import { ReceiveTicketService } from './services/receive-ticket.service.js';
 import { TicketNotifierService } from './services/ticket-notifier.service.js';
 import { TicketReactionService } from './services/ticket-reaction.service.js';
 import { ValidationAnswerService } from './services/validation-answer.service.js';
 
 /**
- * Tickets: from a receipt received on any channel to its import into Pennylane.
+ * Tickets: from a receipt received on any channel to its bank match in Pennylane.
  *
  * Dependencies only go outward: tickets imports users, messaging, receipts,
  * companies, pennylane and Prisma;
@@ -38,12 +39,14 @@ import { ValidationAnswerService } from './services/validation-answer.service.js
     // handlers: entry points into tickets (messages and clicks from every channel)
     TicketMessageHandler,
     TicketClickHandler,
+    // jobs: scheduled entry points
+    TicketMatchingJob,
 
     // services
     ReceiveTicketService,
-    ExtractTicketService,
     ValidationAnswerService,
     ImportTicketService,
+    MatchTicketsService,
     TicketReactionService,
     TicketNotifierService,
 

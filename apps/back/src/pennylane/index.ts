@@ -4,19 +4,21 @@ export {
   PennylaneApiError,
   type PennylaneFailure,
 } from './errors/pennylane-api.error.js';
+export type { PennylaneAccountInfo } from './models/pennylane-account-info.js';
+export type { PennylaneFile } from './models/pennylane-file.js';
+export type { PennylaneInvoiceStatus } from './models/pennylane-invoice-status.js';
+export type {
+  NewPennylaneSupplier,
+  PennylaneSupplier,
+} from './models/pennylane-supplier.js';
+export type { PennylaneTransaction } from './models/pennylane-transaction.js';
+export type { SupplierInvoiceImport } from './models/supplier-invoice-import.js';
 export { PennylaneModule } from './pennylane.module.js';
-export { frenchVatRate, type PennylaneVatRate } from './pennylane-vat-rate.js';
 export {
-  type PennylaneAccount,
-  PennylaneAccountService,
-} from './services/pennylane-account.service.js';
-export {
-  type PennylaneFile,
-  PennylaneInvoicesService,
-  type SupplierInvoiceImport,
-} from './services/pennylane-invoices.service.js';
-export {
-  type NewPennylaneSupplier,
-  type PennylaneSupplier,
-  PennylaneSuppliersService,
-} from './services/pennylane-suppliers.service.js';
+  transformFrenchVatRateToPennylaneVatRate,
+  type PennylaneVatRate,
+} from './models/pennylane-vat-rate.js';
+export { PennylaneAccountService } from './services/pennylane-account.service.js';
+export { PennylaneInvoicesService } from './services/pennylane-invoices.service.js';
+export { PennylaneSuppliersService } from './services/pennylane-suppliers.service.js';
+export { PennylaneTransactionsService } from './services/pennylane-transactions.service.js';

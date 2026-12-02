@@ -1,7 +1,9 @@
-import type { MessageButton } from '../../messaging/index.js';
-import type { Extraction } from '../../receipts/index.js';
+import type { InvoiceDetails } from '../models/invoice-details.js';
 import type { Reaction } from '../models/reaction.js';
-import type { TicketState } from '../models/ticket-state.js';
+import type {
+  ManualMatchingIssue,
+  TicketState,
+} from '../models/ticket-state.js';
 
 /**
  * How tickets show up in messages, the same on every channel.
@@ -18,54 +20,26 @@ export const EMOJI_BY_REACTION: Record<Reaction, string> = {
   CANCELLED: '🚫',
 };
 
-export type ValidationAnswer = 'validate' | 'cancel';
-
-const BUTTON_ID_PREFIX = 'ticket';
-
-/** Button id carrying the answer and the ticket, e.g. `ticket:validate:<id>`. */
-export function validationButtonId(
-  answer: ValidationAnswer,
-  ticketId: string,
-): string {
-  return `${BUTTON_ID_PREFIX}:${answer}:${ticketId}`;
+export function formatOneReceiptPerMessage(fileCount: number): string {
+  return `This message contains ${fileCount} files. Please send one receipt per message so I can process it.`;
 }
 
-/** Reads a button id back, `null` if it is not a validation button. */
-export function parseValidationButtonId(
-  buttonId: string,
-): { answer: ValidationAnswer; ticketId: string } | null {
-  const [prefix, answer, ticketId] = buttonId.split(':');
-  if (prefix !== BUTTON_ID_PREFIX || !ticketId) return null;
-  if (answer !== 'validate' && answer !== 'cancel') return null;
-  return { answer, ticketId };
+/** The issue is one of our fixed failure texts: no customer data. */
+export function formatProcessingFailure(issue: string): string {
+  return `❌ I could not process this receipt: ${issue}. Please send it again.`;
 }
 
-export function validationButtons(ticketId: string): MessageButton[] {
-  return [
-    {
-      id: validationButtonId('validate', ticketId),
-      label: 'Validate',
-      style: 'success',
-    },
-    {
-      id: validationButtonId('cancel', ticketId),
-      label: 'Cancel',
-      style: 'danger',
-    },
-  ];
-}
-
-export function formatOneReceiptPerMessage(receiptCount: number): string {
-  return `This message contains ${receiptCount} receipts. Please send them one per message so I can process them.`;
-}
-
-/** The reason is one of our fixed failure reasons: no customer data. */
-export function formatProcessingFailure(reason: string): string {
-  return `❌ I could not process this receipt: ${reason}. Please send it again.`;
+/** Imported, but matched by hand: the user must not send it again. */
+export function formatManualMatching(issue: ManualMatchingIssue): string {
+  const why =
+    issue === 'invoice_not_in_pennylane'
+      ? 'its invoice is no longer in Pennylane (deleted or archived)'
+      : 'I could not find its bank payment within 10 days';
+  return `⚠️ This receipt needs your accountant: ${why}. It will be matched by hand in Pennylane, no need to send it again.`;
 }
 
 export function formatUnsupportedFile(): string {
-  return 'I cannot import this file type into Pennylane. Please send the receipt as a photo (JPEG or PNG) or a PDF.';
+  return 'I cannot read this file type. Please send the receipt as a photo (JPEG or PNG) or a PDF.';
 }
 
 /**
@@ -73,13 +47,13 @@ export function formatUnsupportedFile(): string {
  * ticket (it has no buttons any more). `null` while it awaits an answer.
  */
 export function formatAnsweredRecap(state: TicketState): string | null {
-  const outcome = recapOutcome(state);
-  return outcome && 'extraction' in state && state.extraction
-    ? `${formatValidationRecap(state.extraction)}\n\n${outcome}`
+  const outcomeLine = recapOutcomeLine(state);
+  return outcomeLine && 'invoiceDetails' in state && state.invoiceDetails
+    ? `${formatValidationRecap(state.invoiceDetails)}\n\n${outcomeLine}`
     : null;
 }
 
-function recapOutcome(state: TicketState): string | null {
+function recapOutcomeLine(state: TicketState): string | null {
   switch (state.status) {
     case 'IMPORTING':
       return '⏳ Importing into Pennylane…';
@@ -90,37 +64,37 @@ function recapOutcome(state: TicketState): string | null {
     case 'CANCELLED':
       return '🚫 Cancelled.';
     case 'FAILED':
-      return `❌ Not imported: ${state.reason}. Please send the receipt again.`;
+      return `❌ Not imported: ${state.issue}. Please send the receipt again.`;
     default:
       return null;
   }
 }
 
-export function formatValidationRecap(extraction: Extraction): string {
-  const money = new Intl.NumberFormat('en-GB', {
+export function formatValidationRecap(invoiceDetails: InvoiceDetails): string {
+  const moneyFormat = new Intl.NumberFormat('en-GB', {
     style: 'currency',
-    currency: extraction.currency,
+    currency: invoiceDetails.currency,
   });
   // issuedOn is a calendar date stored at UTC midnight
-  const date = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC' });
+  const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC' });
 
   return [
     '🧾 New receipt',
-    `Supplier: ${supplierLine(extraction)}`,
-    `Date: ${date.format(extraction.issuedOn)}`,
-    `Total (incl. VAT): ${money.format(extraction.totalCents / 100)}`,
-    `${vatLabel(extraction.vatRateBasisPoints)}: ${money.format(extraction.vatCents / 100)}`,
+    `Supplier: ${supplierLine(invoiceDetails)}`,
+    `Date: ${dateFormat.format(invoiceDetails.issuedOn)}`,
+    `Total (incl. VAT): ${moneyFormat.format(invoiceDetails.totalCents / 100)}`,
+    `${vatLabel(invoiceDetails.vatRateBasisPoints)}: ${moneyFormat.format(invoiceDetails.vatCents / 100)}`,
   ].join('\n');
 }
 
 /** The supplier the invoice will go to: an existing one, or a new one. */
-function supplierLine({ supplier }: Extraction): string {
-  return supplier.known
-    ? `${supplier.known.name} (existing in Pennylane)`
+function supplierLine({ supplier }: InvoiceDetails): string {
+  return supplier.pennylaneId
+    ? `${supplier.name} (existing in Pennylane)`
     : `${supplier.name} (new in Pennylane)`;
 }
 
-const percent = new Intl.NumberFormat('en-GB', {
+const percentFormat = new Intl.NumberFormat('en-GB', {
   style: 'percent',
   maximumFractionDigits: 2,
 });
@@ -129,5 +103,5 @@ const percent = new Intl.NumberFormat('en-GB', {
 function vatLabel(rateBasisPoints: number | null): string {
   return rateBasisPoints === null
     ? 'VAT'
-    : `VAT (${percent.format(rateBasisPoints / 10_000)})`;
+    : `VAT (${percentFormat.format(rateBasisPoints / 10_000)})`;
 }

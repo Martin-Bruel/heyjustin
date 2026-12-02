@@ -5,7 +5,8 @@ import type { Ticket } from '../models/ticket.js';
 import { TicketRepository } from '../repositories/ticket.repository.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 import { ImportTicketService } from './import-ticket.service.js';
-import type { ValidationAnswer } from './ticket-messages.js';
+import { MatchTicketsService } from './match-tickets.service.js';
+import type { ValidationAnswer } from '../models/validation-button.js';
 import { TicketNotifierService } from './ticket-notifier.service.js';
 import { TicketReactionService } from './ticket-reaction.service.js';
 
@@ -25,74 +26,57 @@ export class ValidationAnswerService {
   constructor(
     private readonly ticketRepository: TicketRepository,
     private readonly importTicketService: ImportTicketService,
+    private readonly matchTicketsService: MatchTicketsService,
     private readonly ticketNotifierService: TicketNotifierService,
     private readonly ticketReactionService: TicketReactionService,
   ) {}
 
   async answer(
     sender: User,
-    answer: ValidationAnswer,
+    choice: ValidationAnswer,
     ticketId: string,
-    recapMessageId: string,
   ): Promise<void> {
     const ticket = await this.ticketRepository.findById(ticketId);
     if (!ticket || ticket.userId !== sender.id) {
-      this.ignore('unknown_ticket');
-      return;
+      return this.logIgnoredClick('unknown_ticket');
     }
     assignLogContext({ ticketId: ticket.id });
-
-    const from = ticket.status;
-    if (from !== 'AWAITING_VALIDATION') {
-      this.ignore('already_answered', from);
-      return;
+    if (ticket.status !== 'AWAITING_VALIDATION') {
+      return this.logIgnoredClick('already_answered', ticket.status);
     }
-    if (answer === 'cancel') ticket.cancel();
+
+    if (choice === 'cancel') ticket.cancel();
     else ticket.startImport();
-    if (!(await this.ticketRepository.saveIfStatus(ticket, from))) {
-      // another click got there first
-      this.ignore('already_answered', from);
-      return;
-    }
-    this.logger.log('Ticket status changed', {
-      event: TICKET_LOG_EVENTS.statusChanged,
-      from,
-      to: ticket.status,
-    });
 
-    // buttons removed first: the import takes a few seconds
-    await this.showAnswer(ticket, recapMessageId);
-    if (ticket.status === 'IMPORTING') {
+    // saved only if still AWAITING_VALIDATION: the other click of a double
+    // click is ignored
+    const statusBefore = 'AWAITING_VALIDATION';
+    const saved = await this.ticketRepository.saveIfStatus(
+      ticket,
+      statusBefore,
+    );
+    if (!saved) {
+      return this.logIgnoredClick('already_answered', statusBefore);
+    }
+
+    await this.ticketNotifierService.showAnswer(ticket);
+
+    if (ticket.isImporting()) {
       try {
         await this.importTicketService.import(ticket);
       } finally {
-        // even if the reaction failed: the recap must not stay "Importing…"
-        await this.showAnswer(ticket, recapMessageId);
+        // even if the import threw: the recap must not stay "Importing…"
+        await this.ticketNotifierService.showAnswer(ticket);
       }
+      // the payment may be in the bank already: ✅ at once (never throws)
+      await this.matchTicketsService.matchCompany(ticket.companyId);
     } else {
+      // 🚫; the import syncs its own reaction (🕓 or ❌)
       await this.ticketReactionService.syncReaction(ticket);
     }
   }
 
-  /**
-   * Best-effort: the ticket is saved already, a recap left with its buttons
-   * only leads to ignored clicks.
-   */
-  private async showAnswer(
-    ticket: Ticket,
-    recapMessageId: string,
-  ): Promise<void> {
-    try {
-      await this.ticketNotifierService.showAnswer(ticket, recapMessageId);
-    } catch (error) {
-      this.logger.warn('Recap not updated', {
-        event: TICKET_LOG_EVENTS.recapUpdateFailed,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  private ignore(reason: string, status?: Ticket['status']): void {
+  private logIgnoredClick(reason: string, status?: Ticket['status']): void {
     this.logger.log('Recap click ignored', {
       event: TICKET_LOG_EVENTS.clickIgnored,
       reason,

@@ -30,6 +30,10 @@ this.logger.log('Ticket created', { event: TICKET_LOG_EVENTS.created, sizeBytes 
 - Event names live in one constant per module (`<module>-log-events.ts`):
   a typo would silently break a dashboard.
 - Measure external calls with `durationMs`.
+- An event logged at one place, not at every caller: a status change is
+  logged by the repository that saves it (`TicketRepository`, which reads
+  the stored status first), with the issue of a FAILED or MANUAL ticket,
+  never by each flow.
 
 ## Levels
 
@@ -74,9 +78,10 @@ every log automatically, through a context that follows the flow across
   for objects logged by mistake.
 - `redact` does not apply to message texts: never interpolate personal data
   into a message (`` `Message from ${phone}` ``).
-- To follow a person without knowing who it is, log an HMAC of the identifier
-  with a secret key (`IdentifierHasher`). Not a plain hash: small spaces like
-  phone numbers can be reversed by hashing them all.
+- To follow a person without knowing who it is, log a truncated identifier
+  (the last 4 digits): enough to spot a recurring sender, not to identify
+  them. Not a plain hash: small spaces like phone numbers can be reversed by
+  hashing them all; an HMAC is safe but needs a secret and a service.
 - Business financial data (supplier, amounts): `debug` only.
 
 ## Errors

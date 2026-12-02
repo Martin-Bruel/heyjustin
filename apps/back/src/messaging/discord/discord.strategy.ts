@@ -66,8 +66,8 @@ export class DiscordStrategy extends ChannelStrategy {
     text,
     replyToMessageId,
     buttons,
-  }: Omit<OutgoingMessage, 'channel'>): Promise<void> {
-    await this.discordClient.sendDirectMessage({
+  }: Omit<OutgoingMessage, 'channel'>): Promise<string> {
+    return this.discordClient.sendDirectMessage({
       userId: recipientId,
       content: text,
       replyToMessageId,
@@ -80,7 +80,7 @@ export class DiscordStrategy extends ChannelStrategy {
     messageId,
     emoji,
   }: Omit<ReactionUpdate, 'channel'>): Promise<void> {
-    await this.discordClient.setOwnReaction(recipientId, messageId, emoji);
+    await this.discordClient.replaceOwnReaction(recipientId, messageId, emoji);
   }
 
   download(attachment: IncomingAttachment): Promise<Buffer> {

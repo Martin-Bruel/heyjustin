@@ -1,6 +1,6 @@
 import { SourceMessage } from './source-message.js';
 import { Ticket } from './ticket.js';
-import { Extraction } from '../../receipts/index.js';
+import { InvoiceDetails } from './invoice-details.js';
 import { PennylaneInfo } from './pennylane-info.js';
 import { InvalidTicketTransitionError } from '../errors/invalid-ticket-transition.error.js';
 
@@ -12,12 +12,12 @@ const newTicket = () =>
     source: new SourceMessage('WHATSAPP', 'wamid.1'),
   });
 
-const extraction = new Extraction({
+const invoiceDetails = new InvoiceDetails({
   supplier: {
     name: 'Acme',
     vatNumber: null,
     registrationNumber: null,
-    known: null,
+    pennylaneId: null,
   },
   issuedOn: new Date('2026-11-01'),
   totalCents: 1200,
@@ -25,7 +25,7 @@ const extraction = new Extraction({
   vatRateBasisPoints: 2000,
   currency: 'EUR',
 });
-const pennylane = new PennylaneInfo('sup_1', 'inv_1');
+const pennylaneInfo = new PennylaneInfo(1, 2, new Date('2026-11-21T10:00:00Z'));
 
 describe('Ticket lifecycle', () => {
   it('starts as RECEIVED', () => {
@@ -34,66 +34,87 @@ describe('Ticket lifecycle', () => {
 
   it('goes through the happy path and keeps data along the way', () => {
     const ticket = newTicket();
-    ticket.recordExtraction(extraction);
+    ticket.recordInvoiceDetails(invoiceDetails);
     ticket.startImport();
-    ticket.recordImportSupplier('sup_1');
-    ticket.recordPennylaneImport(pennylane);
-    ticket.matchTransaction('tx_1');
+    ticket.recordPennylaneImport(pennylaneInfo);
+    ticket.matchTransaction();
 
     expect(ticket.state).toEqual({
       status: 'MATCHED',
-      extraction,
-      pennylane,
-      transactionId: 'tx_1',
+      invoiceDetails,
+      pennylaneInfo,
     });
   });
 
-  it('can fail before extraction, without extraction data', () => {
+  it('can fail before invoiceDetails, without invoiceDetails data', () => {
     const ticket = newTicket();
     ticket.fail('unreadable');
     expect(ticket.state).toEqual({
       status: 'FAILED',
-      reason: 'unreadable',
-      extraction: null,
+      issue: 'unreadable',
+      invoiceDetails: null,
     });
   });
 
-  it('can fail after extraction, keeping the extraction', () => {
+  it('can fail after invoiceDetails, keeping the invoiceDetails', () => {
     const ticket = newTicket();
-    ticket.recordExtraction(extraction);
+    ticket.recordInvoiceDetails(invoiceDetails);
     ticket.fail('pennylane down');
     expect(ticket.state).toEqual({
       status: 'FAILED',
-      reason: 'pennylane down',
-      extraction,
+      issue: 'pennylane down',
+      invoiceDetails,
     });
   });
 
-  it('keeps the supplier while importing, and can fail then', () => {
+  it('tells when it awaits its bank transaction', () => {
     const ticket = newTicket();
-    ticket.recordExtraction(extraction);
+    ticket.recordInvoiceDetails(invoiceDetails);
     ticket.startImport();
-    expect(ticket.state).toEqual({
-      status: 'IMPORTING',
-      extraction,
-      supplierId: null,
-    });
+    expect(ticket.isPendingMatch()).toBe(false);
 
-    ticket.recordImportSupplier('sup_1');
-    expect(ticket.state).toMatchObject({ supplierId: 'sup_1' });
+    ticket.recordPennylaneImport(pennylaneInfo);
+    expect(ticket.isPendingMatch()).toBe(true);
+    expect(ticket.pennylaneInvoiceId).toBe(2);
+    expect(ticket.invoiceDetails).toBe(invoiceDetails);
+  });
+
+  it('gives the day printed on the receipt, once read', () => {
+    const ticket = newTicket();
+    expect(ticket.issuedOnDay).toBeNull();
+
+    ticket.recordInvoiceDetails(invoiceDetails);
+    expect(ticket.issuedOnDay).toBe(
+      invoiceDetails.issuedOn.toISOString().slice(0, 10),
+    );
+  });
+
+  it('has no Pennylane invoice before the import', () => {
+    const ticket = newTicket();
+    ticket.recordInvoiceDetails(invoiceDetails);
+    ticket.startImport();
+
+    expect(ticket.pennylaneInvoiceId).toBeNull();
+  });
+
+  it('keeps the invoice details while importing, and can fail then', () => {
+    const ticket = newTicket();
+    ticket.recordInvoiceDetails(invoiceDetails);
+    ticket.startImport();
+    expect(ticket.state).toEqual({ status: 'IMPORTING', invoiceDetails });
 
     ticket.fail('Pennylane unavailable');
     expect(ticket.state).toEqual({
       status: 'FAILED',
-      reason: 'Pennylane unavailable',
-      extraction,
+      issue: 'Pennylane unavailable',
+      invoiceDetails,
     });
   });
 
   it('is imported only after validation, and cancelled only before', () => {
     const ticket = newTicket();
-    ticket.recordExtraction(extraction);
-    expect(() => ticket.recordPennylaneImport(pennylane)).toThrow(
+    ticket.recordInvoiceDetails(invoiceDetails);
+    expect(() => ticket.recordPennylaneImport(pennylaneInfo)).toThrow(
       InvalidTicketTransitionError,
     );
     ticket.startImport();
@@ -103,7 +124,7 @@ describe('Ticket lifecycle', () => {
 
   it('rejects a transition from a status not listed in TICKET_TRANSITIONS', () => {
     const ticket = newTicket();
-    expect(() => ticket.matchTransaction('tx_1')).toThrow(
+    expect(() => ticket.matchTransaction()).toThrow(
       InvalidTicketTransitionError,
     );
   });
@@ -111,7 +132,7 @@ describe('Ticket lifecycle', () => {
   it('cannot leave a final status', () => {
     const ticket = newTicket();
     ticket.markAsDuplicate();
-    expect(() => ticket.recordExtraction(extraction)).toThrow(
+    expect(() => ticket.recordInvoiceDetails(invoiceDetails)).toThrow(
       InvalidTicketTransitionError,
     );
   });
@@ -123,23 +144,23 @@ describe('Ticket reaction', () => {
     expect(ticket.expectedReaction).toBeNull();
     expect(ticket.isReactionOutdated).toBe(false);
 
-    ticket.recordExtraction(extraction);
+    ticket.recordInvoiceDetails(invoiceDetails);
     ticket.startImport();
     expect(ticket.expectedReaction).toBeNull();
   });
 
   it('is outdated after a transition until the reaction is displayed', () => {
     const ticket = newTicket();
-    ticket.recordExtraction(extraction);
+    ticket.recordInvoiceDetails(invoiceDetails);
     ticket.startImport();
-    ticket.recordPennylaneImport(pennylane);
+    ticket.recordPennylaneImport(pennylaneInfo);
     expect(ticket.expectedReaction).toBe('PENDING');
     expect(ticket.isReactionOutdated).toBe(true);
 
     ticket.markReactionAsDisplayed('PENDING');
     expect(ticket.isReactionOutdated).toBe(false);
 
-    ticket.matchTransaction('tx_1');
+    ticket.matchTransaction();
     expect(ticket.expectedReaction).toBe('MATCHED');
     expect(ticket.isReactionOutdated).toBe(true);
   });

@@ -1,20 +1,22 @@
-import { Extraction, type ExtractionProps } from '../../receipts/index.js';
 import {
+  InvoiceDetails,
+  type InvoiceDetailsProps,
+} from '../models/invoice-details.js';
+import {
+  formatManualMatching,
   formatValidationRecap,
-  parseValidationButtonId,
-  validationButtonId,
 } from './ticket-messages.js';
 
 describe('ticket messages', () => {
-  const extractionWith = (
-    overrides: Partial<ExtractionProps> = {},
-  ): Extraction =>
-    new Extraction({
+  const invoiceDetailsWith = (
+    overrides: Partial<InvoiceDetailsProps> = {},
+  ): InvoiceDetails =>
+    new InvoiceDetails({
       supplier: {
         name: 'easyJet Airline Company Limited',
         vatNumber: null,
         registrationNumber: null,
-        known: null,
+        pennylaneId: null,
       },
       issuedOn: new Date('2026-11-01'),
       totalCents: 123456,
@@ -25,7 +27,7 @@ describe('ticket messages', () => {
     });
 
   it('formats the recap in English, with day-first dates', () => {
-    const recap = formatValidationRecap(extractionWith());
+    const recap = formatValidationRecap(invoiceDetailsWith());
 
     expect(recap).toContain(
       'Supplier: easyJet Airline Company Limited (new in Pennylane)',
@@ -37,12 +39,13 @@ describe('ticket messages', () => {
 
   it('shows the existing supplier under its Pennylane name', () => {
     const recap = formatValidationRecap(
-      extractionWith({
+      invoiceDetailsWith({
         supplier: {
-          name: 'easyJet Airline Company Limited',
+          // as Pennylane has it
+          pennylaneId: 1,
+          name: 'easyJet',
           vatNumber: null,
           registrationNumber: null,
-          known: { id: '1', name: 'easyJet' },
         },
       }),
     );
@@ -53,25 +56,26 @@ describe('ticket messages', () => {
   it('shows decimal VAT rates, and no rate when none is printed', () => {
     const recap = (vatRateBasisPoints: number | null) =>
       formatValidationRecap(
-        extractionWith({ totalCents: 1055, vatCents: 55, vatRateBasisPoints }),
+        invoiceDetailsWith({
+          totalCents: 1055,
+          vatCents: 55,
+          vatRateBasisPoints,
+        }),
       );
 
     expect(recap(550)).toContain('VAT (5.5%): €0.55');
     expect(recap(null)).toContain('VAT: €0.55');
   });
 
-  it('round-trips validation button ids', () => {
-    const id = validationButtonId('cancel', 't1');
-    expect(id).toBe('ticket:cancel:t1');
-    expect(parseValidationButtonId(id)).toEqual({
-      answer: 'cancel',
-      ticketId: 't1',
-    });
-  });
-
-  it('ignores buttons that are not validation buttons', () => {
-    expect(parseValidationButtonId('other:validate:t1')).toBeNull();
-    expect(parseValidationButtonId('ticket:delete:t1')).toBeNull();
-    expect(parseValidationButtonId('ticket:validate')).toBeNull();
+  it('tells why a receipt is matched by hand, and not to send it again', () => {
+    expect(formatManualMatching('invoice_not_in_pennylane')).toContain(
+      'no longer in Pennylane',
+    );
+    expect(formatManualMatching('no_match_in_time')).toContain(
+      'within 10 days',
+    );
+    expect(formatManualMatching('no_match_in_time')).toContain(
+      'no need to send it again',
+    );
   });
 });

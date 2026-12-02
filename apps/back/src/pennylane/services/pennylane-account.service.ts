@@ -1,13 +1,7 @@
+import type { PennylaneAccountInfo } from '../models/pennylane-account-info.js';
 import { Injectable } from '@nestjs/common';
 import { PennylaneClient } from '../pennylane.client.js';
-import type { PennylaneMeBody } from '../pennylane.types.js';
-
-export interface PennylaneAccount {
-  companyId: number;
-  companyName: string;
-  /** e.g. supplier_invoices:all; empty when Pennylane does not list them */
-  scopes: string[];
-}
+import type { PennylaneMeBody } from '../models/pennylane-api.types.js';
 
 /** Scopes the integration needs: read and write on these resources. */
 export const REQUIRED_SCOPES = [
@@ -22,27 +16,29 @@ export const REQUIRED_SCOPES = [
 export class PennylaneAccountService {
   constructor(private readonly pennylaneClient: PennylaneClient) {}
 
-  async whoAmI(token: string): Promise<PennylaneAccount> {
-    const me = await this.pennylaneClient.request<PennylaneMeBody>(token, {
+  async whoAmI(companyId: string): Promise<PennylaneAccountInfo> {
+    const me = await this.pennylaneClient.request<PennylaneMeBody>(companyId, {
       method: 'GET',
       path: '/me',
     });
     return {
       companyId: me.company.id,
       companyName: me.company.name,
-      scopes: me.scopes ?? [],
+      scopes: me.scopes ?? null,
     };
   }
 
-  /** Required scopes the account lacks (`transactions:all` covers `:readonly`). */
-  static missingScopes(account: PennylaneAccount): string[] {
-    if (account.scopes.length === 0) return [];
+  /**
+   * Required scopes the account lacks (`transactions:all` covers
+   * `:readonly`); `null` when Pennylane does not list the scopes: unknown,
+   * not "none missing".
+   */
+  static missingScopes(account: PennylaneAccountInfo): string[] | null {
+    const { scopes } = account;
+    if (scopes === null) return null;
     return REQUIRED_SCOPES.filter((scope) => {
       const resource = scope.split(':')[0];
-      return (
-        !account.scopes.includes(scope) &&
-        !account.scopes.includes(`${resource}:all`)
-      );
+      return !scopes.includes(scope) && !scopes.includes(`${resource}:all`);
     });
   }
 }

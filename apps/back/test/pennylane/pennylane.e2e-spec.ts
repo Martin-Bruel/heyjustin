@@ -1,5 +1,6 @@
 import { ConfigModule } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { CompanyRepository } from '../../src/companies/index.js';
 import {
   PennylaneAccountService,
   PennylaneApiError,
@@ -7,7 +8,7 @@ import {
   PennylaneModule,
   PennylaneSuppliersService,
 } from '../../src/pennylane/index.js';
-// not public (the module exports services only): to read an invoice back
+// not public (the module exports its services only): to read an invoice back
 import { PennylaneClient } from '../../src/pennylane/pennylane.client.js';
 
 /**
@@ -30,8 +31,29 @@ interface SupplierInvoiceBody {
   currency_amount: string;
   currency_tax: string;
   supplier: { id: number } | null;
-  /** `complete`, or `validation_needed` when imported as incomplete */
+  /** `complete` (`validation_needed` when imported as incomplete) */
   accounting_status: string;
+  reconciled: boolean;
+  paid: boolean;
+  payment_status: string;
+}
+
+/** The parts of a bank transaction read here. */
+interface TransactionBody {
+  id: number;
+  date: string;
+  amount: string;
+  currency_amount: string;
+  label: string | null;
+  attachment_required: boolean;
+  /** what remains to justify: the amount, unsigned, before any match */
+  outstanding_balance: string | null;
+  bank_account: { id: number };
+}
+
+interface Page<T> {
+  items: T[];
+  has_more: boolean;
 }
 
 /**
@@ -62,18 +84,13 @@ function receiptPdf(text: string): Buffer {
   return Buffer.from(pdf, 'latin1');
 }
 
-/** Pennylane's answer, for the test output: what it said, never what we sent. */
-function describeFailure(error: unknown): string {
-  return error instanceof PennylaneApiError
-    ? JSON.stringify(error.toLogFields())
-    : String(error);
-}
-
 describe.skipIf(!token)('Pennylane sandbox', () => {
+  /** Any id: its token is the sandbox's (the company repository is replaced). */
+  const companyId = 'sandbox';
   let moduleRef: TestingModule;
-  let account: PennylaneAccountService;
-  let suppliers: PennylaneSuppliersService;
-  let invoices: PennylaneInvoicesService;
+  let accountService: PennylaneAccountService;
+  let suppliersService: PennylaneSuppliersService;
+  let invoicesService: PennylaneInvoicesService;
   let client: PennylaneClient;
   let supplierId: number;
 
@@ -84,10 +101,14 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
         ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
         PennylaneModule,
       ],
-    }).compile();
-    account = moduleRef.get(PennylaneAccountService);
-    suppliers = moduleRef.get(PennylaneSuppliersService);
-    invoices = moduleRef.get(PennylaneInvoicesService);
+    })
+      // every company's token is the sandbox's: no database needed
+      .overrideProvider(CompanyRepository)
+      .useValue({ findPennylaneToken: async () => token })
+      .compile();
+    accountService = moduleRef.get(PennylaneAccountService);
+    suppliersService = moduleRef.get(PennylaneSuppliersService);
+    invoicesService = moduleRef.get(PennylaneInvoicesService);
     client = moduleRef.get(PennylaneClient);
   });
 
@@ -96,7 +117,7 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
   });
 
   const upload = (label: string) =>
-    invoices.uploadFile(token, {
+    invoicesService.uploadFile(companyId, {
       data: receiptPdf(`${run} ${label}`),
       mimeType: 'application/pdf',
       filename: null,
@@ -108,7 +129,7 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
       Parameters<PennylaneInvoicesService['importSupplierInvoice']>[1]
     > = {},
   ) =>
-    invoices.importSupplierInvoice(token, {
+    invoicesService.importSupplierInvoice(companyId, {
       fileAttachmentId: await upload(label),
       supplierId,
       issuedOn: new Date('2026-11-20T00:00:00Z'),
@@ -116,27 +137,26 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
       vatCents: 200,
       currency: 'EUR',
       vatRate: 'FR_200',
-      incomplete: false,
       externalReference: `${run}-${label}`,
       ...overrides,
     });
 
   const readInvoice = (id: number) =>
-    client.request<SupplierInvoiceBody>(token, {
+    client.request<SupplierInvoiceBody>(companyId, {
       method: 'GET',
       path: `/supplier_invoices/${id}`,
     });
 
   it('the token has the scopes the import needs', async () => {
-    const me = await account.whoAmI(token);
+    const me = await accountService.whoAmI(companyId);
     console.info(
-      `sandbox company: ${me.companyName}, scopes: ${me.scopes.join(', ') || '(not listed)'}`,
+      `sandbox company: ${me.companyName}, scopes: ${me.scopes?.join(', ') ?? '(not listed)'}`,
     );
     expect(PennylaneAccountService.missingScopes(me)).toEqual([]);
   });
 
   it('creates a supplier with a name only', async () => {
-    const supplier = await suppliers.create(token, {
+    const supplier = await suppliersService.create(companyId, {
       name: run,
       vatNumber: null,
       regNo: null,
@@ -144,7 +164,7 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
     supplierId = supplier.id;
     expect(supplier.name).toBe(run);
 
-    const listed = await suppliers.list(token);
+    const listed = await suppliersService.list(companyId);
     expect(listed.map((s) => s.id)).toContain(supplierId);
   });
 
@@ -161,34 +181,6 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
     expect(Number(invoice.currency_tax)).toBe(2);
   });
 
-  it('finds an invoice by its external reference', async () => {
-    const id = await importInvoice('lookup');
-
-    expect(await invoices.findByExternalReference(token, `${run}-lookup`)).toBe(
-      id,
-    );
-    expect(
-      await invoices.findByExternalReference(token, `${run}-missing`),
-    ).toBeNull();
-  });
-
-  it('accepts a foreign rate as mixed, imported as incomplete', async () => {
-    const id = await importInvoice('mixed', {
-      // 19 %, a German rate
-      totalCents: 1190,
-      vatCents: 190,
-      vatRate: 'mixed',
-      incomplete: true,
-    }).catch((error: unknown) => {
-      throw new Error(`mixed refused: ${describeFailure(error)}`);
-    });
-
-    expect(await readInvoice(id)).toMatchObject({
-      external_reference: `${run}-mixed`,
-      accounting_status: 'validation_needed',
-    });
-  });
-
   it('refuses a second invoice with the same external reference', async () => {
     const externalReference = `${run}-duplicate`;
     await importInvoice('duplicate-1', { externalReference });
@@ -198,5 +190,131 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
     // what ImportTicketService relies on to find the first one back
     await expect(second).rejects.toBeInstanceOf(PennylaneApiError);
     await expect(second).rejects.toMatchObject({ failure: 'rejected' });
+  });
+
+  /**
+   * Bank matching (step 3): the matching rule is "a transaction of the same
+   * day and the same amount", matched through the API (Pennylane only
+   * suggests matches, it does not validate them by default).
+   */
+  describe('bank matching', () => {
+    // a day no other test uses: the same-day lookup sees only this run's
+    // transactions (and earlier runs' ones, matched already)
+    const day = '2026-11-21';
+    let bankAccountId: number;
+    let transaction: TransactionBody;
+    let invoiceId: number;
+
+    const get = <T>(path: string) =>
+      client.request<T>(companyId, { method: 'GET', path });
+
+    it('has a bank account for the tests', async () => {
+      // one account for every run, created once
+      const name = 'heyjustin-test';
+      const accounts = await client.listAll<{ id: number; name: string }>(
+        companyId,
+        { path: '/bank_accounts' },
+      );
+      bankAccountId =
+        accounts.find((a) => a.name === name)?.id ??
+        (
+          await client.request<{ id: number }>(companyId, {
+            method: 'POST',
+            path: '/bank_accounts',
+            json: { name },
+          })
+        ).id;
+      expect(bankAccountId).toBeGreaterThan(0);
+    });
+
+    it('creates a debit as a negative amount', async () => {
+      transaction = await client.request<TransactionBody>(companyId, {
+        method: 'POST',
+        path: '/transactions',
+        json: {
+          bank_account_id: bankAccountId,
+          label: `CB ${run}`,
+          date: day,
+          amount: '-12.34',
+        },
+      });
+      console.info(`created transaction: ${JSON.stringify(transaction)}`);
+      expect(transaction).toMatchObject({
+        date: day,
+        bank_account: { id: bankAccountId },
+      });
+      expect(Number(transaction.amount)).toBe(-12.34);
+    });
+
+    it('lists the transactions of one day', async () => {
+      const page = await client.request<Page<TransactionBody>>(companyId, {
+        method: 'GET',
+        path: '/transactions',
+        query: {
+          filter: [{ field: 'date', operator: 'eq', value: day }],
+          limit: 100,
+        },
+      });
+      expect(page.items.map((t) => t.id)).toContain(transaction.id);
+      expect(page.items.every((t) => t.date === day)).toBe(true);
+    });
+
+    it('matches the transaction to an invoice of the same amount', async () => {
+      invoiceId = await importInvoice('matching', {
+        issuedOn: new Date(`${day}T00:00:00Z`),
+        totalCents: 1234,
+        vatCents: 206,
+      });
+      const before = await readInvoice(invoiceId);
+      expect(before.reconciled).toBe(false);
+      expect(
+        (
+          await get<Page<TransactionBody>>(
+            `/supplier_invoices/${invoiceId}/matched_transactions`,
+          )
+        ).items,
+      ).toEqual([]);
+
+      await client.request<void>(companyId, {
+        method: 'POST',
+        path: `/supplier_invoices/${invoiceId}/matched_transactions`,
+        json: { transaction_id: transaction.id },
+      });
+
+      const matched = await get<Page<TransactionBody>>(
+        `/supplier_invoices/${invoiceId}/matched_transactions`,
+      );
+      expect(matched.items.map((t) => t.id)).toEqual([transaction.id]);
+      const after = await readInvoice(invoiceId);
+      expect(after).toMatchObject({ reconciled: true, paid: true });
+    });
+
+    it('reads several invoices at once, a deleted one missing', async () => {
+      const missingId = 1;
+      const invoices = await invoicesService.findInvoiceStatusByIds(companyId, [
+        invoiceId,
+        missingId,
+      ]);
+
+      // what MatchTicketsService sorts the pending tickets with
+      expect(invoices).toEqual([
+        { id: invoiceId, reconciled: true, archived: false },
+      ]);
+    });
+
+    it('tells from the transaction that it is matched already', async () => {
+      const invoices = await get<Page<{ id: number; type: string }>>(
+        `/transactions/${transaction.id}/matched_invoices`,
+      );
+      expect(invoices.items).toEqual([
+        expect.objectContaining({ id: invoiceId, type: 'supplier' }),
+      ]);
+      const after = await get<TransactionBody>(
+        `/transactions/${transaction.id}`,
+      );
+      console.info(
+        `transaction after matching: attachment_required=${after.attachment_required}, outstanding_balance=${after.outstanding_balance}`,
+      );
+    });
   });
 });

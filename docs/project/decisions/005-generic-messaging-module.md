@@ -14,8 +14,17 @@ Discord, Slack or Telegram, and a hosted one may serve several at once.
 - Provider-neutral types: `IncomingMessage`, `OutgoingMessage` (text, reply-to,
   buttons), `ReactionUpdate` (emoji), attachments downloaded through the gateway.
 - `tickets` formats its own content (`ticket-messages.ts`: emoji per reaction,
-  English recap, button ids `ticket:<validate|cancel>:<ticketId>`) in
-  `TicketNotifierService`, and receives messages in `TicketMessageHandler`.
+  English recap) in `TicketNotifierService`, and receives messages in
+  `TicketMessageHandler`.
+- Button ids are opaque to `messaging`: it carries them to the app and back
+  on a click. `tickets` writes and reads its own in one place,
+  `ValidationButton` (`ticket:<validate|cancel>:<ticketId>`, 2026-12-02).
+  At most 64 bytes, the tightest limit (Telegram `callback_data`; Discord
+  100, WhatsApp 256, Slack 255). Apps without buttons (SMS, Signal) will turn
+  a text answer into a click in their strategy.
+- `send` returns the id of the sent message on the app (2026-12-02): the
+  ticket keeps its recap's (`recapMessageId`), so the recap is rewritten
+  without the click carrying it around.
 - Discord: bot on the Gateway, direct messages only (no privileged intent),
   previous bot reaction removed before adding the new one. WhatsApp: to do,
   as a webhook controller + signature guard inside `messaging/whatsapp/`.

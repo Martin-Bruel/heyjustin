@@ -14,7 +14,7 @@ statuses (a ticket can fail before or after extraction).
 - `Ticket` holds the data present in every status; the rest lives in
   `state: TicketState`, a union with one variant per status.
 - Allowed transitions are declared in `TICKET_TRANSITIONS`, keyed by the
-  method name (`recordExtraction`, `fail`…); one guard checks it and returns
+  method name (`recordInvoiceDetails`, `fail`…); one guard checks it and returns
   the narrowed state.
 - Not chosen: one class per status (an object cannot change class, the
   lifecycle is not a tree), XState (too heavy for a persisted entity).

@@ -2,13 +2,22 @@ import { Logger } from '@nestjs/common';
 import { ResilienceTimeoutError } from '@nestjs/resilience';
 import { PennylaneApiError } from './errors/pennylane-api.error.js';
 import { PennylaneClient } from './pennylane.client.js';
-import { frenchVatRate } from './pennylane-vat-rate.js';
+import { transformFrenchVatRateToPennylaneVatRate } from './models/pennylane-vat-rate.js';
+import type { CompanyRepository } from '../companies/index.js';
 import { PennylaneAccountService } from './services/pennylane-account.service.js';
 import { PennylaneInvoicesService } from './services/pennylane-invoices.service.js';
 import { PennylaneSuppliersService } from './services/pennylane-suppliers.service.js';
+import { PennylaneTransactionsService } from './services/pennylane-transactions.service.js';
 
 const BASE_URL = 'https://pennylane.test/api/external/v2';
+const COMPANY_ID = 'c1';
 const TOKEN = 'company-token';
+
+/** The companies' tokens: only COMPANY_ID is connected. */
+const companyRepositoryFake = {
+  findPennylaneToken: async (companyId: string) =>
+    companyId === COMPANY_ID ? TOKEN : null,
+} as unknown as CompanyRepository;
 
 /** The real client, without waiting between retries. */
 class InstantClient extends PennylaneClient {
@@ -43,7 +52,10 @@ function fakePennylane(...responses: Response[]) {
       return Promise.resolve(response);
     }),
   );
-  const client = new InstantClient({ baseUrl: BASE_URL });
+  const client = new InstantClient(
+    { baseUrl: BASE_URL },
+    companyRepositoryFake,
+  );
   return { client, sent };
 }
 
@@ -80,10 +92,26 @@ describe('Pennylane', () => {
   });
 
   describe('client', () => {
+    it("calls with the company's token, and refuses a company without one", async () => {
+      const { client, sent } = fakePennylane(json(200, {}));
+
+      await client.request(COMPANY_ID, { method: 'GET', path: '/me' });
+      const notConnected = client.request('not-connected', {
+        method: 'GET',
+        path: '/me',
+      });
+
+      expect(sent[0].headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+      await expect(notConnected).rejects.toMatchObject({
+        failure: 'notConnected',
+      });
+      expect(sent).toHaveLength(1);
+    });
+
     it('sends the token as a bearer and the filter as JSON', async () => {
       const { client, sent } = fakePennylane(page([]));
 
-      await client.listAll(TOKEN, {
+      await client.listAll(COMPANY_ID, {
         path: '/suppliers',
         query: {
           filter: [{ field: 'name', operator: 'start_with', value: 'Acme' }],
@@ -105,7 +133,7 @@ describe('Pennylane', () => {
       );
 
       await expect(
-        client.listAll(TOKEN, { path: '/suppliers' }),
+        client.listAll(COMPANY_ID, { path: '/suppliers' }),
       ).resolves.toEqual([{ id: 1 }, { id: 2 }]);
       expect(sent[1].url.searchParams.get('cursor')).toBe('next');
     });
@@ -116,7 +144,7 @@ describe('Pennylane', () => {
         json(200, { ok: true }),
       );
 
-      await client.request(TOKEN, { method: 'GET', path: '/me' });
+      await client.request(COMPANY_ID, { method: 'GET', path: '/me' });
 
       expect(sent).toHaveLength(2);
       expect(client.waits).toEqual([2_000]);
@@ -132,7 +160,7 @@ describe('Pennylane', () => {
       );
 
       const error = await failureOf(
-        client.request(TOKEN, { method: 'GET', path: '/me' }),
+        client.request(COMPANY_ID, { method: 'GET', path: '/me' }),
       );
       expect(error.failure).toBe('rateLimited');
     });
@@ -141,7 +169,11 @@ describe('Pennylane', () => {
       const { client, sent } = fakePennylane(json(502, {}));
 
       const error = await failureOf(
-        client.request(TOKEN, { method: 'POST', path: '/suppliers', json: {} }),
+        client.request(COMPANY_ID, {
+          method: 'POST',
+          path: '/suppliers',
+          json: {},
+        }),
       );
       expect(error.failure).toBe('unavailable');
       expect(sent).toHaveLength(1);
@@ -157,7 +189,7 @@ describe('Pennylane', () => {
       const { client } = fakePennylane(json(status, { error: 'x', status }));
 
       const error = await failureOf(
-        client.request(TOKEN, { method: 'GET', path: '/me' }),
+        client.request(COMPANY_ID, { method: 'GET', path: '/me' }),
       );
       expect(error.failure).toBe(failure);
     });
@@ -173,7 +205,7 @@ describe('Pennylane', () => {
       );
 
       const error = await failureOf(
-        client.request(TOKEN, { method: 'POST', path: '/x', json: {} }),
+        client.request(COMPANY_ID, { method: 'POST', path: '/x', json: {} }),
       );
 
       expect(error.toLogFields()).toEqual({
@@ -195,10 +227,13 @@ describe('Pennylane', () => {
       vi.stubGlobal('fetch', () =>
         Promise.reject(new TypeError('fetch failed')),
       );
-      const client = new InstantClient({ baseUrl: BASE_URL });
+      const client = new InstantClient(
+        { baseUrl: BASE_URL },
+        companyRepositoryFake,
+      );
 
       const error = await failureOf(
-        client.request(TOKEN, { method: 'GET', path: '/me' }),
+        client.request(COMPANY_ID, { method: 'GET', path: '/me' }),
       );
       expect(error.failure).toBe('unavailable');
     });
@@ -207,7 +242,8 @@ describe('Pennylane', () => {
       const { client, sent } = fakePennylane(
         ...Array.from({ length: 10 }, () => json(503, {})),
       );
-      const get = () => client.request(TOKEN, { method: 'GET', path: '/me' });
+      const get = () =>
+        client.request(COMPANY_ID, { method: 'GET', path: '/me' });
 
       for (let call = 0; call < 10; call++) await failureOf(get());
       const error = await failureOf(get());
@@ -223,7 +259,7 @@ describe('Pennylane', () => {
 
       for (let call = 0; call < 11; call++) {
         const error = await failureOf(
-          client.request(TOKEN, { method: 'GET', path: '/me' }),
+          client.request(COMPANY_ID, { method: 'GET', path: '/me' }),
         );
         expect(error.failure).toBe('unauthorized');
       }
@@ -242,10 +278,13 @@ describe('Pennylane', () => {
               ),
             ),
         );
-        const client = new InstantClient({ baseUrl: BASE_URL });
+        const client = new InstantClient(
+          { baseUrl: BASE_URL },
+          companyRepositoryFake,
+        );
 
         const pending = failureOf(
-          client.request(TOKEN, { method: 'GET', path: '/me' }),
+          client.request(COMPANY_ID, { method: 'GET', path: '/me' }),
         );
         await vi.advanceTimersByTimeAsync(30_000);
         const error = await pending;
@@ -261,7 +300,7 @@ describe('Pennylane', () => {
       const { client } = fakePennylane(page([]));
       const debug = vi.spyOn(Logger.prototype, 'debug');
 
-      await client.listAll(TOKEN, {
+      await client.listAll(COMPANY_ID, {
         path: '/suppliers',
         query: {
           filter: [{ field: 'name', operator: 'start_with', value: 'Acme' }],
@@ -282,7 +321,7 @@ describe('Pennylane', () => {
       );
 
       await expect(
-        new PennylaneSuppliersService(client).list(TOKEN),
+        new PennylaneSuppliersService(client).list(COMPANY_ID),
       ).resolves.toEqual([
         { id: 1, name: 'easyJet', vatNumber: 'GB745360068', regNo: null },
         { id: 2, name: 'Acme', vatNumber: null, regNo: '123456789' },
@@ -296,12 +335,12 @@ describe('Pennylane', () => {
       );
       const suppliers = new PennylaneSuppliersService(client);
 
-      await suppliers.create(TOKEN, {
+      await suppliers.create(COMPANY_ID, {
         name: 'Acme',
         vatNumber: null,
         regNo: null,
       });
-      await suppliers.create(TOKEN, {
+      await suppliers.create(COMPANY_ID, {
         name: 'Beta',
         vatNumber: 'FR40123456789',
         regNo: '123456789',
@@ -325,7 +364,6 @@ describe('Pennylane', () => {
       vatCents: 208,
       currency: 'EUR',
       vatRate: 'FR_200' as const,
-      incomplete: false,
       externalReference: 'ticket-1',
     };
 
@@ -333,7 +371,7 @@ describe('Pennylane', () => {
       const { client, sent } = fakePennylane(json(201, { id: 10 }));
 
       await expect(
-        new PennylaneInvoicesService(client).uploadFile(TOKEN, {
+        new PennylaneInvoicesService(client).uploadFile(COMPANY_ID, {
           data: Buffer.from('jpeg bytes'),
           mimeType: 'image/jpeg',
           filename: null,
@@ -352,7 +390,7 @@ describe('Pennylane', () => {
       const { client, sent } = fakePennylane();
 
       const error = await failureOf(
-        new PennylaneInvoicesService(client).uploadFile(TOKEN, {
+        new PennylaneInvoicesService(client).uploadFile(COMPANY_ID, {
           data: Buffer.from(''),
           mimeType: 'image/heic',
           filename: 'IMG_1.HEIC',
@@ -367,7 +405,7 @@ describe('Pennylane', () => {
 
       await expect(
         new PennylaneInvoicesService(client).importSupplierInvoice(
-          TOKEN,
+          COMPANY_ID,
           invoice,
         ),
       ).resolves.toBe(30);
@@ -403,7 +441,7 @@ describe('Pennylane', () => {
       );
 
       await new PennylaneInvoicesService(client).importSupplierInvoice(
-        TOKEN,
+        COMPANY_ID,
         invoice,
       );
 
@@ -411,19 +449,73 @@ describe('Pennylane', () => {
       expect(client.waits).toEqual([2_000]);
     });
 
-    it('finds an invoice by its external reference', async () => {
-      const { client, sent } = fakePennylane(page([{ id: 30 }]), page([]));
+    it('matches a transaction with an invoice', async () => {
+      const { client, sent } = fakePennylane(
+        new Response(null, { status: 204 }),
+      );
       const invoices = new PennylaneInvoicesService(client);
 
-      expect(await invoices.findByExternalReference(TOKEN, 'ticket-1')).toBe(
-        30,
+      await invoices.matchTransaction(COMPANY_ID, 20, 501);
+
+      expect(sent[0].url.pathname).toBe(
+        '/api/external/v2/supplier_invoices/20/matched_transactions',
       );
-      expect(await invoices.findByExternalReference(TOKEN, 'ticket-2')).toBe(
-        null,
+      expect(sent[0].method).toBe('POST');
+      expect(JSON.parse(sent[0].body as string)).toEqual({
+        transaction_id: 501,
+      });
+    });
+  });
+
+  describe('transactions', () => {
+    it('lists the transactions of one day, amounts in signed cents', async () => {
+      const { client, sent } = fakePennylane(
+        page([
+          {
+            id: 500,
+            date: '2026-11-21',
+            amount: '-12.34',
+            currency_amount: '-12.34',
+            currency: 'EUR',
+            label: 'CB EASYJET',
+            outstanding_balance: '12.34',
+          },
+          {
+            id: 501,
+            date: '2026-11-21',
+            amount: '-3.5',
+            currency_amount: '-3.5',
+            currency: null,
+            label: null,
+            outstanding_balance: '0.0',
+          },
+        ]),
       );
-      expect(sent[0].url.pathname).toBe('/api/external/v2/supplier_invoices');
+
+      const transactions = await new PennylaneTransactionsService(
+        client,
+      ).listOn(COMPANY_ID, '2026-11-21');
+
+      expect(transactions).toEqual([
+        {
+          id: 500,
+          date: '2026-11-21',
+          amountCents: -1234,
+          currency: 'EUR',
+          label: 'CB EASYJET',
+          outstandingCents: 1234,
+        },
+        {
+          id: 501,
+          date: '2026-11-21',
+          amountCents: -350,
+          currency: 'EUR',
+          label: null,
+          outstandingCents: 0,
+        },
+      ]);
       expect(JSON.parse(sent[0].url.searchParams.get('filter')!)).toEqual([
-        { field: 'external_reference', operator: 'eq', value: 'ticket-1' },
+        { field: 'date', operator: 'eq', value: '2026-11-21' },
       ]);
     });
   });
@@ -438,12 +530,37 @@ describe('Pennylane', () => {
         }),
       );
 
-      const account = await new PennylaneAccountService(client).whoAmI(TOKEN);
+      const account = await new PennylaneAccountService(client).whoAmI(
+        COMPANY_ID,
+      );
 
       expect(account).toMatchObject({ companyId: 7, companyName: 'Acme SAS' });
       expect(PennylaneAccountService.missingScopes(account)).toEqual([
         'supplier_invoices:all',
       ]);
+    });
+
+    it('lists every scope as missing for a token without any', () => {
+      expect(
+        PennylaneAccountService.missingScopes({
+          companyId: 7,
+          companyName: 'Acme SAS',
+          scopes: [],
+        }),
+      ).toHaveLength(4);
+    });
+
+    it('cannot tell what is missing when Pennylane does not list the scopes', async () => {
+      const { client } = fakePennylane(
+        json(200, { company: { id: 7, name: 'Acme SAS' } }),
+      );
+
+      const account = await new PennylaneAccountService(client).whoAmI(
+        COMPANY_ID,
+      );
+
+      expect(account.scopes).toBeNull();
+      expect(PennylaneAccountService.missingScopes(account)).toBeNull();
     });
   });
 
@@ -455,11 +572,11 @@ describe('Pennylane', () => {
       [210, 'FR_21'],
       [0, 'exempt'],
     ])('maps %s basis points to %s', (rate, code) => {
-      expect(frenchVatRate(rate)).toBe(code);
+      expect(transformFrenchVatRateToPennylaneVatRate(rate)).toBe(code);
     });
 
     it.each([1900, 700, null])('has no French code for %s', (rate) => {
-      expect(frenchVatRate(rate)).toBeNull();
+      expect(transformFrenchVatRateToPennylaneVatRate(rate)).toBeNull();
     });
   });
 });

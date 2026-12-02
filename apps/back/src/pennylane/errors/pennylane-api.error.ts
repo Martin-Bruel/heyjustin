@@ -1,5 +1,7 @@
 /** Why a Pennylane call failed: fixed reasons, safe to store and show. */
 export const PENNYLANE_FAILURES = {
+  /** the company has no Pennylane token: no call was made */
+  notConnected: 'Pennylane is not connected for this company',
   /** 401: the token is wrong, revoked or expired (tokens can expire) */
   unauthorized: 'Pennylane token invalid or expired',
   /** 403: the token lacks a scope (created read-only?) */
@@ -40,8 +42,9 @@ export class PennylaneApiError extends Error {
   constructor(
     readonly failure: PennylaneFailure,
     readonly context: {
-      method: string;
-      path: string;
+      /** absent when no call was made (notConnected) */
+      method?: string;
+      path?: string;
       status?: number;
       details?: PennylaneErrorDetails;
       /** a 429's retry-after, in ms */

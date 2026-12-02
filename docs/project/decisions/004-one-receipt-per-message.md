@@ -12,7 +12,10 @@ the first file silently lost the others.
 ## Decision
 
 A message with several receipts (images or PDFs; other files do not count)
-is not processed at all. The user is answered right away, as a reply:
+is not processed at all. Since 2026-12-01, fail fast: a message with more
+than one file, **whatever their types**, is not processed, and a single
+file of a type the AI does not read or Pennylane does not accept (anything
+but PDF, JPEG, PNG, GIF) is refused before the AI call. The user is answered right away, as a reply:
 *« Ce message contient N justificatifs. Envoie-les un par message pour que je puisse les traiter. »*
 
 ## Consequences

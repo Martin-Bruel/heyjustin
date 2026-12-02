@@ -27,6 +27,20 @@ export interface PennylaneSupplierInvoiceBody {
   id: number;
 }
 
+export interface PennylaneTransactionBody {
+  id: number;
+  /** YYYY-MM-DD */
+  date: string;
+  /** in euros, signed: a debit is negative ("-12.34") */
+  amount: string;
+  /** in `currency`, signed */
+  currency_amount: string;
+  currency: string | null;
+  label: string | null;
+  /** what is left to match, unsigned: the amount before any match, "0.0" once matched */
+  outstanding_balance: string | null;
+}
+
 export interface PennylaneMeBody {
   company: { id: number; name: string };
   scopes?: string[];

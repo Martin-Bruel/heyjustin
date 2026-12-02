@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { SourceMessage } from '../models/source-message.js';
 import type { MessagingGateway } from '../../messaging/index.js';
 import type { User, UserRepository } from '../../users/index.js';
@@ -64,5 +65,36 @@ describe('TicketNotifierService', () => {
     await expect(notifier.showReaction(ticket, 'MATCHED')).rejects.toThrow(
       /user not found/,
     );
+  });
+
+  it('never throws for a reply to a rejected message: nothing was created', async () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    const failingMessaging = {
+      send: async () => {
+        throw new Error('Discord down');
+      },
+    } as unknown as MessagingGateway;
+    const notifier = new TicketNotifierService(
+      failingMessaging,
+      {} as UserRepository,
+    );
+    const alice: User = {
+      id: 'u1',
+      companyId: 'c1',
+      channel: 'DISCORD',
+      externalId: 'discord-alice',
+    };
+    const source = new SourceMessage('DISCORD', 'm1');
+
+    await expect(notifier.askSupportedFile(source, alice)).resolves.toBe(
+      undefined,
+    );
+    await expect(
+      notifier.askOneReceiptPerMessage(source, alice, 2),
+    ).resolves.toBe(undefined);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 });

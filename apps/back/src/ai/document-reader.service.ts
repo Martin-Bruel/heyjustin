@@ -113,11 +113,16 @@ export class DocumentReaderService {
       });
       return object;
     } catch (error) {
-      throw this.toReadError(error, request.label);
+      this.logReadFailure(error, request.label);
+      throw toReadError(error);
     }
   }
 
-  private toReadError(error: unknown, label: string): DocumentReadError {
+  /**
+   * An answer that does not match the schema is a warning (our schema or
+   * prompt needs a fix); any other failure is an incident.
+   */
+  private logReadFailure(error: unknown, label: string): void {
     if (error instanceof AiOutputError) {
       // not retried (the same request would give the same answer): our
       // schema or prompt needs a fix. The validation issues name fields and
@@ -132,11 +137,10 @@ export class DocumentReaderService {
         label,
         answer: truncate(error.text),
       });
-      return new DocumentReadError('invalidAnswer');
+      return;
     }
-    if (error instanceof AiBudgetExceededError) {
-      return new DocumentReadError('budgetExceeded');
-    }
+    // our own limit: nothing more to tell than the error
+    if (error instanceof AiBudgetExceededError) return;
     // an incident, not a business outcome: logged as an error, with the
     // provider's error code and message only, never what we sent (the request
     // holds the document). Their whole error bodies go to debug.
@@ -160,12 +164,21 @@ export class DocumentReaderService {
       label,
       bodies: failures.map((failure) => providerBodyOf(failure.error)),
     });
-    return new DocumentReadError(
-      error instanceof AiModelError
-        ? failureOf(error.attempts.at(-1)?.error)
-        : 'unexpected',
-    );
   }
+}
+
+/** The failure the callers see, with a fixed message. */
+function toReadError(error: unknown): DocumentReadError {
+  if (error instanceof AiOutputError) {
+    return new DocumentReadError('invalidAnswer');
+  }
+  if (error instanceof AiBudgetExceededError) {
+    return new DocumentReadError('budgetExceeded');
+  }
+  if (error instanceof AiModelError) {
+    return new DocumentReadError(failureOf(error.attempts.at(-1)?.error));
+  }
+  return new DocumentReadError('unexpected');
 }
 
 const MAX_LOGGED_TEXT = 1_000;
@@ -276,8 +289,8 @@ function providerErrorOf(body: string | undefined) {
   const parsed = parseJson(body);
   if (!isRecord(parsed)) return undefined;
   const source = isRecord(parsed.error) ? parsed.error : parsed;
-  const type = scalar(source.type);
-  const code = scalar(source.code);
+  const type = scalarOrUndefined(source.type);
+  const code = scalarOrUndefined(source.code);
   const message =
     typeof source.message === 'string'
       ? source.message.slice(0, MAX_PROVIDER_MESSAGE)
@@ -314,7 +327,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function scalar(value: unknown): string | number | undefined {
+function scalarOrUndefined(value: unknown): string | number | undefined {
   return typeof value === 'string' || typeof value === 'number'
     ? value
     : undefined;

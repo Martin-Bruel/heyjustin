@@ -20,13 +20,15 @@ filter by ticket or company, count failures, measure AI latency.
   received message (`channel`, `messageId`); `users` adds `userId`,
   `companyId`; `tickets` adds `ticketId` once the ticket exists. Typed in
   `logging/log-context.ts`: the flow is opened with a `FlowContext` (only
-  `MessageFlow` today: `flow: 'message'`, `channel`, `messageId`), services
-  add `FlowEnrichment` fields. A click on a recap button (scenario 2) will
-  add an `InteractionFlow` member.
+  `MessageFlow`, `ClickFlow` for a recap button, `JobFlow` for a scheduled
+  job), services add `FlowEnrichment` fields.
   `ClsService.run()` is used instead of `@UseCls()`, which needs an
   initialized Nest app and breaks unit tests.
-- Unknown senders are logged as an HMAC pseudonym (`senderHash`, secret
-  `LOG_HASH_SECRET`), never in clear. Extraction content is `debug` only.
+- Unknown senders are logged by the last 4 digits of their id
+  (`senderIdLast4`: phone number, Discord id), never in full: enough to spot
+  an insisting stranger. Changed on 2026-12-01: it was an HMAC pseudonym
+  (`senderHash`, secret `LOG_HASH_SECRET`), a whole service and a secret to
+  manage for this one log. Extraction content is `debug` only.
 - Unhandled errors of a message flow are logged once, by the gateway
   (`messaging.message.handler_failed`), with the context fields. No separate
   events for notification failures or inconsistent rows: they arrive there.
