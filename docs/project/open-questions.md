@@ -8,7 +8,7 @@ Settle these before building on them; turn a settled point into a decision recor
   Today: no reaction until the import, the recap edited with the outcome,
   then 🕓 → ✅ / ⚠️ on the user's message; a failed reading is told by a
   reply with its issue, plus ❌, and so is MANUAL (⚠️, 10 days after the
-  import at the latest: on WhatsApp, outside the free 24 h window). To check against WhatsApp: a reply within
+  due date or the import: on WhatsApp, outside the free 24 h window). To check against WhatsApp: a reply within
   24 h of the user's message is free, anything later (the bank match comes
   days later) needs a paid template, a reaction included (to verify); a sent
   message cannot be edited. Options: keep reactions on Discord only; replies
@@ -98,10 +98,11 @@ To validate with users before building.
   rate could be derived from the VAT and the total (12.00 € of which 2.00 €
   VAT is 20 %), against the "never compute" rule, or the invoice imported
   incomplete for the accountant.
-- **More reliable bank matching** (see also the GitHub issue on invoices
-  paid later): the same day and amount (decision 016) is
-  weak. Leads: the bank label often names the merchant ("CB EASYJET 20/11"),
-  to compare with the supplier name (a small text model is cheap);
-  transaction enrichment APIs (Plaid Enrich, Ntropy, Bud…) turn a label into
-  a merchant, paid; a public base of bank labels to companies in France is
-  to look for.
+- **More reliable bank matching**: decision 022 (payment window, the
+  supplier named in the label) covers invoices paid later and same-day ties.
+  To weigh with `ticket.match.summary` on real use: the invoice number and
+  `transaction_reference` (Pennylane matches transfers itself), a table of
+  labels to suppliers, a small text model comparing the label and the
+  supplier, transaction enrichment APIs (Plaid Enrich, Ntropy, Bud…), asking
+  the user which transaction; and whether Pennylane sets
+  `transaction.supplier` before a match on a real account.

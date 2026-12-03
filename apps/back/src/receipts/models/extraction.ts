@@ -21,6 +21,8 @@ export interface ExtractedSupplier {
 export interface Extraction {
   readonly supplier: ExtractedSupplier;
   readonly issuedOn: Date;
+  /** When it is to be paid: the issue date for a receipt paid at once. */
+  readonly dueOn: Date;
   /** VAT included. */
   readonly totalCents: number;
   readonly vatCents: number;

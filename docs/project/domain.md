@@ -103,7 +103,8 @@ files, unsupported type) are best-effort, like every message but the recap.
 
 ## Following the bank match (implemented)
 
-[Decision 016](decisions/016-bank-matching.md). Right after the import, then
+Decisions [016](decisions/016-bank-matching.md) and
+[022](decisions/022-bank-matching-window-and-supplier-label.md). Right after the import, then
 every 3 hours (`TicketMatchingJob`), company by company
 (`MatchTicketsService.matchCompany`):
 
@@ -112,13 +113,18 @@ every 3 hours (`TicketMatchingJob`), company by company
    - **already matched**: the invoice is reconciled in Pennylane (by the
      accountant, or Pennylane itself) → `MATCHED`, ✅;
    - **out of scope**: the invoice was deleted or archived in Pennylane, or
-     10 days passed since the import → `MANUAL` with that issue, told as a
-     reply (why, and not to send it again), then ⚠️;
+     10 days passed since its due date (or its import, when later) →
+     `MANUAL` with that issue, told as a reply (why, and not to send it
+     again), then ⚠️;
    - **awaiting a match**: the others.
-2. For those awaiting a match, the transactions of their receipt's day are
-   listed: a single debit of exactly the total, not matched yet and wanted by
-   no other ticket → matched through the API, `MATCHED`, ✅. Otherwise the
-   ticket waits for the next run.
+2. For those awaiting a match, the transactions of their payment windows
+   (3 days before the issue date to 10 days after the due date) are listed.
+   A ticket's candidates are the debits of exactly its total, not matched
+   yet; it picks the single one whose label names its supplier, else the
+   single one of its due date (the issue date for a receipt paid at once).
+   A pick no other ticket contests → matched
+   through the API, `MATCHED`, ✅. Otherwise the ticket waits for the next
+   run.
 
 ## Modules
 

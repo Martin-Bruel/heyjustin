@@ -20,6 +20,7 @@ const invoiceDetails = new InvoiceDetails({
     pennylaneId: null,
   },
   issuedOn: new Date('2026-11-01'),
+  dueOn: new Date('2026-11-01'),
   totalCents: 1200,
   vatCents: 200,
   vatRateBasisPoints: 2000,
@@ -79,22 +80,68 @@ describe('Ticket lifecycle', () => {
     expect(ticket.invoiceDetails).toBe(invoiceDetails);
   });
 
-  it('gives the day printed on the receipt, once read', () => {
-    const ticket = newTicket();
-    expect(ticket.issuedOnDay).toBeNull();
-
-    ticket.recordInvoiceDetails(invoiceDetails);
-    expect(ticket.issuedOnDay).toBe(
-      invoiceDetails.issuedOn.toISOString().slice(0, 10),
-    );
-  });
-
   it('has no Pennylane invoice before the import', () => {
     const ticket = newTicket();
     ticket.recordInvoiceDetails(invoiceDetails);
     ticket.startImport();
 
     expect(ticket.pennylaneInvoiceId).toBeNull();
+  });
+
+  describe('the bank matching dates (decision 022)', () => {
+    /** Read with these dates, imported at that time. */
+    const importedTicket = (
+      issuedOn: string,
+      dueOn: string,
+      importedAt: string,
+    ) => {
+      const ticket = newTicket();
+      ticket.recordInvoiceDetails(
+        new InvoiceDetails({
+          ...invoiceDetails,
+          issuedOn: new Date(issuedOn),
+          dueOn: new Date(dueOn),
+        }),
+      );
+      ticket.startImport();
+      ticket.recordPennylaneImport(
+        new PennylaneInfo(1, 2, new Date(importedAt)),
+      );
+      return ticket;
+    };
+
+    it('looks for the payment from 3 days before the issue date to 10 days after the due date', () => {
+      expect(
+        importedTicket('2026-11-01', '2026-12-01', '2026-11-02T10:00:00Z')
+          .paymentWindow,
+      ).toEqual({
+        from: new Date('2026-10-29'),
+        to: new Date('2026-12-11'),
+      });
+    });
+
+    it('goes MANUAL 10 days after the due date', () => {
+      expect(
+        importedTicket('2026-11-01', '2026-12-01', '2026-11-02T10:00:00Z')
+          .manualMatchingAt,
+      ).toEqual(new Date('2026-12-11'));
+    });
+
+    it('goes MANUAL 10 days after the import, when later (a receipt sent weeks after)', () => {
+      expect(
+        importedTicket('2026-10-01', '2026-10-01', '2026-11-20T10:00:00Z')
+          .manualMatchingAt,
+      ).toEqual(new Date('2026-11-30T10:00:00Z'));
+    });
+
+    it('has neither before they make sense', () => {
+      const ticket = newTicket();
+      expect(ticket.paymentWindow).toBeNull();
+
+      ticket.recordInvoiceDetails(invoiceDetails);
+      expect(ticket.paymentWindow).not.toBeNull();
+      expect(ticket.manualMatchingAt).toBeNull();
+    });
   });
 
   it('keeps the invoice details while importing, and can fail then', () => {

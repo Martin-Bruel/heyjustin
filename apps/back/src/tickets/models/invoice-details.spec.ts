@@ -11,6 +11,7 @@ const props = (
     pennylaneId: null,
   },
   issuedOn: new Date('2026-11-01'),
+  dueOn: new Date('2026-11-01'),
   totalCents: 120,
   vatCents: 20,
   vatRateBasisPoints: 2000,
@@ -28,6 +29,12 @@ describe('InvoiceDetails', () => {
   it.each([-1, 10_001, 5.5])('rejects the VAT rate %s', (rate) => {
     expect(
       () => new InvoiceDetails(props({ vatRateBasisPoints: rate })),
+    ).toThrow(InvalidInvoiceDetailsError);
+  });
+
+  it('rejects a due date before the issue date', () => {
+    expect(
+      () => new InvoiceDetails(props({ dueOn: new Date('2026-10-31') })),
     ).toThrow(InvalidInvoiceDetailsError);
   });
 

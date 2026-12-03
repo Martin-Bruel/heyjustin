@@ -41,6 +41,8 @@ const reading: ReceiptReading = {
   supplierRegistrationNumber: null,
   matchedSupplierId: 7,
   issuedOn: '2026-11-01',
+  dueOn: null,
+  paymentTermDays: null,
   totalAmount: 12.5,
   vatAmount: 2.08,
   vatRates: [20],

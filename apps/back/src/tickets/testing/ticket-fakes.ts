@@ -177,7 +177,7 @@ export function fakePennylane(
   const created: NewPennylaneSupplier[] = [];
   const imports: SupplierInvoiceImport[] = [];
   const matches: { invoiceId: number; transactionId: number }[] = [];
-  const listedDays: string[] = [];
+  const listedRanges: { from: Date; to: Date }[] = [];
   let uploads = 0;
   const checkConnected = () => {
     if (options.notConnected) throw new PennylaneApiError('notConnected', {});
@@ -236,11 +236,13 @@ export function fakePennylane(
     },
   } satisfies Record<keyof PennylaneInvoicesService, unknown>;
   const transactions = {
-    listOn: async (_companyId: string, day: string) => {
+    listBetween: async (_companyId: string, from: Date, to: Date) => {
       checkConnected();
-      listedDays.push(day);
+      listedRanges.push({ from, to });
       if (options.transactionsError) throw options.transactionsError;
-      return (options.transactions ?? []).filter((t) => t.date === day);
+      return (options.transactions ?? []).filter(
+        (t) => t.date >= from && t.date <= to,
+      );
     },
   } satisfies Record<keyof PennylaneTransactionsService, unknown>;
 
@@ -251,7 +253,7 @@ export function fakePennylane(
     created,
     imports,
     matches,
-    listedDays,
+    listedRanges,
     uploads: () => uploads,
   };
 }

@@ -1,6 +1,6 @@
 # 016: Bank matching on the same day and amount, MANUAL otherwise
 
-Date: 2026-11-30 · Status: accepted · Amends [013](013-pennylane-import.md) (VAT)
+Date: 2026-11-30 · Status: accepted; the rule and the `MANUAL` delay superseded by [022](022-bank-matching-window-and-supplier-label.md) (2026-12-03) · Amends [013](013-pennylane-import.md) (VAT)
 
 ## Context
 

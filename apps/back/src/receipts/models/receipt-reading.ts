@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ReceiptRejectedError } from '../errors/receipt-rejected.error.js';
 import { transformFrenchVatRateToPennylaneVatRate } from '../../pennylane/index.js';
+import { addDays, parseDay, toCents } from '../../utils/index.js';
 import type { Extraction } from './extraction.js';
 
 /**
@@ -68,6 +69,20 @@ export const receiptReadingSchema = z.object({
       'The id of the known supplier that issued the document, from the list sent with it. null when none of them did, or when no list is sent.',
     ),
   issuedOn: z.string().nullable().describe('Issue date, formatted YYYY-MM-DD.'),
+  dueOn: z
+    .string()
+    .nullable()
+    .describe(
+      'Payment due date (échéance, date limite de paiement), formatted YYYY-MM-DD. null when none is printed.',
+    ),
+  paymentTermDays: z
+    .number()
+    .int()
+    .nullable()
+    .catch(null)
+    .describe(
+      'Payment terms in days, as printed (30 for "payable à 30 jours" or "30 jours fin de mois"). null when none is printed, or when the document says it is paid.',
+    ),
   totalAmount: z
     .number()
     .nullable()
@@ -91,12 +106,15 @@ export const receiptReadingSchema = z.object({
 
 export type ReceiptReading = z.infer<typeof receiptReadingSchema>;
 
-/** Calendar dates are stored at UTC midnight (see ticket-messages.ts). */
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_CURRENCY = /^[A-Z]{3}$/;
 
 /** A receipt dated tomorrow can be a time zone difference, not further. */
-const FUTURE_TOLERANCE_MS = 24 * 60 * 60 * 1000;
+const FUTURE_TOLERANCE_DAYS = 1;
+/**
+ * French law caps payment terms at 60 days: a due date further away is a
+ * misreading.
+ */
+const MAX_PAYMENT_TERM_DAYS = 90;
 
 /**
  * Checks the AI answer, then converts it into an Extraction. Throws a
@@ -158,13 +176,29 @@ export function toExtraction(reading: ReceiptReading): Extraction {
   if (reading.vatAmount > reading.totalAmount) {
     throw new ReceiptRejectedError('the VAT exceeds the total');
   }
-  const issuedOn = isoDateOf(reading.issuedOn);
+  const issuedOn = parseDay(reading.issuedOn);
   if (!issuedOn) throw missing('date');
-  if (issuedOn.getTime() > Date.now() + FUTURE_TOLERANCE_MS) {
+  if (issuedOn > addDays(new Date(), FUTURE_TOLERANCE_DAYS)) {
     throw new ReceiptRejectedError('the date is in the future');
   }
   const currency = reading.currency?.trim().toUpperCase() ?? '';
   if (!ISO_CURRENCY.test(currency)) throw missing('currency');
+
+  // When it is to be paid: the due date printed, else the issue date plus
+  // the payment terms printed, else the issue date (a receipt is paid when
+  // issued). A due date before the issue date, or too far after it, is a
+  // misreading: dropped, not the receipt
+  const latestDueOn = addDays(issuedOn, MAX_PAYMENT_TERM_DAYS);
+  const dueOnCandidates = [
+    parseDay(reading.dueOn),
+    reading.paymentTermDays === null
+      ? null
+      : addDays(issuedOn, reading.paymentTermDays),
+  ];
+  const dueOn =
+    dueOnCandidates.find(
+      (date) => date !== null && date >= issuedOn && date <= latestDueOn,
+    ) ?? issuedOn;
 
   return {
     supplier: {
@@ -174,25 +208,12 @@ export function toExtraction(reading: ReceiptReading): Extraction {
       registrationNumber: reading.supplierRegistrationNumber,
     },
     issuedOn,
-    // 12.5 → 1250, rounded: 19.99 is 1998.9999… in binary
-    totalCents: Math.round(reading.totalAmount * 100),
-    vatCents: Math.round(reading.vatAmount * 100),
+    dueOn,
+    totalCents: toCents(reading.totalAmount),
+    vatCents: toCents(reading.vatAmount),
     vatRateBasisPoints,
     currency,
   };
-}
-
-/** A YYYY-MM-DD date that exists, at UTC midnight; `null` otherwise. */
-function isoDateOf(value: string | null): Date | null {
-  const match = value ? ISO_DATE.exec(value.trim()) : null;
-  if (!match) return null;
-  const [, year, month, day] = match.map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  // rejects 2026-02-30, which Date.UTC would roll over to March
-  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
-    return null;
-  }
-  return date;
 }
 
 function missing(field: string): ReceiptRejectedError {

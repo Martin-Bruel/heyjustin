@@ -79,6 +79,7 @@ model Ticket {
   supplierVatNumber          String? // normalized (FR12345678901)
   supplierRegistrationNumber String? // SIREN
   issuedOn                   DateTime? @db.Date
+  dueOn                      DateTime? @db.Date // the issue date when paid at once
   totalCents                 Int? // including VAT
   vatCents                   Int?
   vatRateBasisPoints         Int? // 2000 = 20%; null when no rate is printed

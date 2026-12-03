@@ -21,6 +21,8 @@ export interface InvoiceSupplier {
 export interface InvoiceDetailsProps {
   supplier: InvoiceSupplier;
   issuedOn: Date;
+  /** When it is to be paid: the issue date for a receipt paid at once. */
+  dueOn: Date;
   /** VAT included. */
   totalCents: number;
   vatCents: number;
@@ -39,13 +41,19 @@ export interface InvoiceDetailsProps {
 export class InvoiceDetails {
   readonly supplier: InvoiceSupplier;
   readonly issuedOn: Date;
+  readonly dueOn: Date;
   readonly totalCents: number;
   readonly vatCents: number;
   readonly vatRateBasisPoints: number | null;
   readonly currency: string;
 
   constructor(props: InvoiceDetailsProps) {
-    const { totalCents, vatCents, vatRateBasisPoints } = props;
+    const { issuedOn, dueOn, totalCents, vatCents, vatRateBasisPoints } = props;
+    if (dueOn.getTime() < issuedOn.getTime()) {
+      throw new InvalidInvoiceDetailsError(
+        'due date must not be before the issue date',
+      );
+    }
     if (totalCents < 0) {
       throw new InvalidInvoiceDetailsError('total must not be negative');
     }
@@ -68,7 +76,8 @@ export class InvoiceDetails {
       );
     }
     this.supplier = props.supplier;
-    this.issuedOn = props.issuedOn;
+    this.issuedOn = issuedOn;
+    this.dueOn = dueOn;
     this.totalCents = totalCents;
     this.vatCents = vatCents;
     this.vatRateBasisPoints = vatRateBasisPoints;

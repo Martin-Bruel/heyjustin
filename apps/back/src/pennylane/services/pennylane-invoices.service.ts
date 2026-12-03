@@ -5,6 +5,7 @@ import {
 import type { PennylaneInvoiceStatus } from '../models/pennylane-invoice-status.js';
 import type { SupplierInvoiceImport } from '../models/supplier-invoice-import.js';
 import { Injectable } from '@nestjs/common';
+import { formatCents, formatDay } from '../../utils/index.js';
 import { PennylaneApiError } from '../errors/pennylane-api.error.js';
 import { PennylaneClient } from '../pennylane.client.js';
 import type {
@@ -49,11 +50,9 @@ export class PennylaneInvoicesService {
     companyId: string,
     invoice: SupplierInvoiceImport,
   ): Promise<number> {
-    // calendar dates are stored at UTC midnight
-    const date = invoice.issuedOn.toISOString().slice(0, 10);
     const amounts = {
-      currency_amount: amountOf(invoice.totalCents),
-      currency_tax: amountOf(invoice.vatCents),
+      currency_amount: formatCents(invoice.totalCents),
+      currency_tax: formatCents(invoice.vatCents),
     };
     const imported =
       await this.pennylaneClient.request<PennylaneSupplierInvoiceBody>(
@@ -64,12 +63,11 @@ export class PennylaneInvoicesService {
           json: {
             file_attachment_id: invoice.fileAttachmentId,
             supplier_id: invoice.supplierId,
-            date,
-            // a receipt is paid when issued
-            deadline: date,
+            date: formatDay(invoice.issuedOn),
+            deadline: formatDay(invoice.dueOn),
             currency: invoice.currency,
             ...amounts,
-            currency_amount_before_tax: amountOf(
+            currency_amount_before_tax: formatCents(
               invoice.totalCents - invoice.vatCents,
             ),
             invoice_lines: [{ ...amounts, vat_rate: invoice.vatRate }],
@@ -122,12 +120,4 @@ export class PennylaneInvoicesService {
       json: { transaction_id: transactionId },
     });
   }
-}
-
-/** 1250 → "12.50": Pennylane wants amounts as decimal strings. */
-function amountOf(cents: number): string {
-  if (!Number.isSafeInteger(cents) || cents < 0) {
-    throw new RangeError('amount must be a non-negative integer of cents');
-  }
-  return `${Math.trunc(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 }

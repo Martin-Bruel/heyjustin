@@ -10,15 +10,9 @@ import type { PendingMatchTicket } from '../models/ticket.js';
 import { TicketRepository } from '../repositories/ticket.repository.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 import type { ManualMatchingIssue } from '../models/ticket-state.js';
+import { labelNamesSupplier } from '../utils/bank-label.util.js';
 import { TicketNotifierService } from './ticket-notifier.service.js';
 import { TicketReactionService } from './ticket-reaction.service.js';
-
-/**
- * A ticket still unmatched this long after its import is left to the
- * accountant: a card payment reaches Pennylane within days.
- */
-export const MANUAL_AFTER_DAYS = 10;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The pending tickets of a company, by what to do with them. */
 interface SortedTickets {
@@ -31,7 +25,7 @@ interface SortedTickets {
 }
 
 /**
- * Bank matching of a company's imported tickets (decision 016). One run:
+ * Bank matching of a company's imported tickets (decisions 016, 022). One run:
  * sort the pending tickets against their Pennylane invoices, then handle each
  * group its own way. Run by the matching job and right after an import;
  * safe to run again: a ticket left PENDING_MATCH is taken by the next run.
@@ -130,8 +124,8 @@ export class MatchTicketsService {
 
   /**
    * Matches each ticket with the one bank transaction that fits it (decision
-   * 016, simple on purpose); the others wait for the next run (MANUAL after
-   * 10 days).
+   * 022, simple on purpose); the others wait for the next run (MANUAL 10
+   * days after the due date).
    */
   private async matchAwaitingTickets(
     companyId: string,
@@ -139,49 +133,106 @@ export class MatchTicketsService {
   ): Promise<void> {
     if (tickets.length === 0) return;
 
-    // The bank transactions of the receipts' days: one request per day, the
-    // rule looks at the receipt's day only
-    const transactions: PennylaneTransaction[] = [];
-    for (const day of new Set(tickets.map((ticket) => ticket.issuedOnDay))) {
-      transactions.push(
-        ...(await this.pennylaneTransactionsService.listOn(companyId, day)),
-      );
-    }
+    // The bank transactions of every ticket's payment window: one request,
+    // from the earliest start to the latest end
+    // (not empty: checked above)
+    const { from, to } = tickets
+      .map((ticket) => ticket.paymentWindow)
+      .reduce((all, window) => ({
+        from: window.from < all.from ? window.from : all.from,
+        to: window.to > all.to ? window.to : all.to,
+      }));
+    const transactions = await this.pennylaneTransactionsService.listBetween(
+      companyId,
+      from,
+      to,
+    );
 
-    // The transactions each ticket fits: same day, a debit of exactly its
+    // The candidates of each ticket: in its window, a debit of exactly its
     // total in its currency, not matched with anything yet
-    const fittingTransactionsByTicket = new Map(
+    const candidatesByTicket = new Map(
       tickets.map((ticket) => {
+        const { from, to } = ticket.paymentWindow;
         const { totalCents, currency } = ticket.invoiceDetails;
-        const fittingTransactions = transactions.filter(
+        const candidates = transactions.filter(
           (transaction) =>
-            transaction.date === ticket.issuedOnDay &&
+            transaction.date >= from &&
+            transaction.date <= to &&
             transaction.currency === currency &&
             transaction.amountCents === -totalCents &&
             transaction.outstandingCents === totalCents,
         );
-        return [ticket, fittingTransactions];
+        return [ticket, candidates];
       }),
     );
-    // How many tickets each transaction fits (two identical coffees)
-    const ticketCountByTransactionId = new Map<number, number>();
-    for (const fittingTransactions of fittingTransactionsByTicket.values()) {
-      for (const { id } of fittingTransactions) {
-        ticketCountByTransactionId.set(
-          id,
-          (ticketCountByTransactionId.get(id) ?? 0) + 1,
-        );
+
+    // The transaction each ticket picks: the single candidate whose label
+    // names its supplier, else the single candidate of its due date (a
+    // receipt paid at the till, whose due date is its issue date; a direct
+    // debit on its due date); none when it cannot tell
+    const picks = new Map<
+      PendingMatchTicket,
+      { transaction: PennylaneTransaction; namesSupplier: boolean }
+    >();
+    for (const [ticket, candidates] of candidatesByTicket) {
+      const naming = candidates.filter((transaction) =>
+        labelNamesSupplier(
+          transaction.label,
+          ticket.invoiceDetails.supplier.name,
+        ),
+      );
+      const ofDueDay = candidates.filter(
+        (transaction) =>
+          transaction.date.getTime() === ticket.invoiceDetails.dueOn.getTime(),
+      );
+      if (naming.length === 1) {
+        picks.set(ticket, { transaction: naming[0], namesSupplier: true });
+      } else if (ofDueDay.length === 1) {
+        picks.set(ticket, { transaction: ofDueDay[0], namesSupplier: false });
       }
     }
 
-    // Match a ticket only with its single fit, wanted by no other ticket: in
-    // Pennylane, then here
-    for (const [ticket, fittingTransactions] of fittingTransactionsByTicket) {
-      const [transaction] = fittingTransactions;
-      const isSingleFit =
-        fittingTransactions.length === 1 &&
-        ticketCountByTransactionId.get(transaction.id) === 1;
-      if (!isSingleFit) continue;
+    // How many tickets each transaction is a candidate of, and picked by
+    // (two identical coffees)
+    const countByTransactionId = (lists: PennylaneTransaction[][]) => {
+      const counts = new Map<number, number>();
+      for (const { id } of lists.flat()) {
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
+      return counts;
+    };
+    const candidateCounts = countByTransactionId([
+      ...candidatesByTicket.values(),
+    ]);
+    const pickCounts = countByTransactionId(
+      [...picks.values()].map(({ transaction }) => [transaction]),
+    );
+
+    // Match a ticket with its pick, unless another ticket picks it too, or
+    // it is picked by date only and another ticket could be paid with it:
+    // in Pennylane, then here
+    const summary = {
+      matched: 0,
+      noCandidate: 0,
+      // candidates, none named nor single on the due day
+      undecided: 0,
+      contested: 0,
+    };
+    for (const [ticket, candidates] of candidatesByTicket) {
+      const pick = picks.get(ticket);
+      if (!pick) {
+        if (candidates.length === 0) summary.noCandidate++;
+        else summary.undecided++;
+        continue;
+      }
+      const { transaction, namesSupplier } = pick;
+      const isUncontested =
+        pickCounts.get(transaction.id) === 1 &&
+        (namesSupplier || candidateCounts.get(transaction.id) === 1);
+      if (!isUncontested) {
+        summary.contested++;
+        continue;
+      }
 
       await this.pennylaneInvoicesService.matchTransaction(
         companyId,
@@ -190,20 +241,29 @@ export class MatchTicketsService {
       );
       ticket.matchTransaction();
       await this.ticketRepository.save(ticket);
+      summary.matched++;
 
       this.logger.log('Ticket matched with a bank transaction', {
         event: TICKET_LOG_EVENTS.matchSucceeded,
         ticketId: ticket.id,
         transactionId: transaction.id,
+        namesSupplier,
       });
       await this.ticketReactionService.syncReaction(ticket);
     }
+
+    // why tickets wait, to see what a better rule would gain
+    this.logger.log('Bank matching done', {
+      event: TICKET_LOG_EVENTS.matchSummary,
+      companyId,
+      ...summary,
+    });
   }
 }
 
 /**
  * Puts each pending ticket in one group, from its invoice in Pennylane and
- * the time since its import.
+ * the time since its due date or its import.
  */
 function sortTickets(
   tickets: PendingMatchTicket[],
@@ -221,13 +281,11 @@ function sortTickets(
   };
   for (const ticket of tickets) {
     const invoiceStatus = invoiceStatusById.get(ticket.pennylaneInvoiceId);
-    const waitedMs =
-      now.getTime() - ticket.state.pennylaneInfo.importedAt.getTime();
     if (!invoiceStatus || invoiceStatus.archived) {
       sorted.outOfScope.push({ ticket, issue: 'invoice_not_in_pennylane' });
     } else if (invoiceStatus.reconciled) {
       sorted.alreadyMatched.push(ticket);
-    } else if (waitedMs >= MANUAL_AFTER_DAYS * DAY_MS) {
+    } else if (now >= ticket.manualMatchingAt) {
       sorted.outOfScope.push({ ticket, issue: 'no_match_in_time' });
     } else {
       sorted.awaitingMatch.push(ticket);

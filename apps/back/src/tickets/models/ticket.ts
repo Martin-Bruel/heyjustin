@@ -14,6 +14,23 @@ import {
 } from './ticket-transitions.js';
 import { reactionForStatus, type Reaction } from './reaction.js';
 import { InvalidTicketTransitionError } from '../errors/invalid-ticket-transition.error.js';
+import { addDays } from '../../utils/index.js';
+
+/**
+ * How long after its due date a payment is looked for: paid late, or booked
+ * by the bank and synced by Pennylane days later. Still unmatched that long
+ * after its due date (or its import, when later), a ticket is left to the
+ * accountant (decision 022).
+ */
+const MANUAL_AFTER_DAYS = 10;
+/** Paid a few days before the invoice is dated (an order invoiced when shipped). */
+const PAID_BEFORE_ISSUE_DAYS = 3;
+
+/** The days a payment is looked for, both included. */
+export interface PaymentWindow {
+  from: Date;
+  to: Date;
+}
 
 export type TicketProps = {
   id: string;
@@ -39,8 +56,9 @@ export type ImportingTicket = Ticket & {
 export type PendingMatchTicket = Ticket & {
   readonly state: Readonly<TicketStateOf<'PENDING_MATCH'>>;
   readonly invoiceDetails: InvoiceDetails;
-  readonly issuedOnDay: string;
   readonly pennylaneInvoiceId: number;
+  readonly paymentWindow: PaymentWindow;
+  readonly manualMatchingAt: Date;
 };
 
 export class Ticket {
@@ -107,19 +125,36 @@ export class Ticket {
     return 'invoiceDetails' in this._state ? this._state.invoiceDetails : null;
   }
 
-  /**
-   * The date printed on the receipt, YYYY-MM-DD (stored at UTC midnight);
-   * `null` before the reading.
-   */
-  get issuedOnDay(): string | null {
-    return this.invoiceDetails?.issuedOn.toISOString().slice(0, 10) ?? null;
-  }
-
   /** Its invoice in Pennylane once imported; `null` before. */
   get pennylaneInvoiceId(): number | null {
     return 'pennylaneInfo' in this._state
       ? this._state.pennylaneInfo.invoiceId
       : null;
+  }
+
+  /**
+   * When its payment is looked for: from a few days before its issue date
+   * to 10 days after its due date; `null` before the reading.
+   */
+  get paymentWindow(): PaymentWindow | null {
+    const invoiceDetails = this.invoiceDetails;
+    if (!invoiceDetails) return null;
+    return {
+      from: addDays(invoiceDetails.issuedOn, -PAID_BEFORE_ISSUE_DAYS),
+      to: addDays(invoiceDetails.dueOn, MANUAL_AFTER_DAYS),
+    };
+  }
+
+  /**
+   * When, still unmatched, it is left to the accountant: 10 days after its
+   * due date, or after its import when later (a receipt sent weeks after its
+   * payment); `null` before the import.
+   */
+  get manualMatchingAt(): Date | null {
+    if (!('pennylaneInfo' in this._state)) return null;
+    const { dueOn } = this._state.invoiceDetails;
+    const { importedAt } = this._state.pennylaneInfo;
+    return addDays(importedAt > dueOn ? importedAt : dueOn, MANUAL_AFTER_DAYS);
   }
 
   /** Narrows the ticket, so its Pennylane invoice can be read. */

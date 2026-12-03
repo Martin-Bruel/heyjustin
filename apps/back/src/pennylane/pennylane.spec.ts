@@ -360,6 +360,7 @@ describe('Pennylane', () => {
       fileAttachmentId: 10,
       supplierId: 20,
       issuedOn: new Date('2026-11-01T00:00:00Z'),
+      dueOn: new Date('2026-12-01T00:00:00Z'),
       totalCents: 1250,
       vatCents: 208,
       currency: 'EUR',
@@ -417,7 +418,7 @@ describe('Pennylane', () => {
         file_attachment_id: 10,
         supplier_id: 20,
         date: '2026-11-01',
-        deadline: '2026-11-01',
+        deadline: '2026-12-01',
         currency: 'EUR',
         currency_amount: '12.50',
         currency_tax: '2.08',
@@ -468,7 +469,7 @@ describe('Pennylane', () => {
   });
 
   describe('transactions', () => {
-    it('lists the transactions of one day, amounts in signed cents', async () => {
+    it('lists the transactions between two days, amounts in signed cents', async () => {
       const { client, sent } = fakePennylane(
         page([
           {
@@ -494,12 +495,12 @@ describe('Pennylane', () => {
 
       const transactions = await new PennylaneTransactionsService(
         client,
-      ).listOn(COMPANY_ID, '2026-11-21');
+      ).listBetween(COMPANY_ID, new Date('2026-11-18'), new Date('2026-12-11'));
 
       expect(transactions).toEqual([
         {
           id: 500,
-          date: '2026-11-21',
+          date: new Date('2026-11-21'),
           amountCents: -1234,
           currency: 'EUR',
           label: 'CB EASYJET',
@@ -507,7 +508,7 @@ describe('Pennylane', () => {
         },
         {
           id: 501,
-          date: '2026-11-21',
+          date: new Date('2026-11-21'),
           amountCents: -350,
           currency: 'EUR',
           label: null,
@@ -515,7 +516,8 @@ describe('Pennylane', () => {
         },
       ]);
       expect(JSON.parse(sent[0].url.searchParams.get('filter')!)).toEqual([
-        { field: 'date', operator: 'eq', value: '2026-11-21' },
+        { field: 'date', operator: 'gteq', value: '2026-11-18' },
+        { field: 'date', operator: 'lteq', value: '2026-12-11' },
       ]);
     });
   });

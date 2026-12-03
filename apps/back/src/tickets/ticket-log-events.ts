@@ -26,6 +26,8 @@ export const TICKET_LOG_EVENTS = {
   importFailed: 'ticket.import.failed',
   /** PENDING_MATCH → MATCHED by us (`transactionId`: which one, logged only) */
   matchSucceeded: 'ticket.match.succeeded',
+  /** a company's matching run: tickets matched, and why the others wait */
+  matchSummary: 'ticket.match.summary',
   /** a matching attempt failed (Pennylane down…): retried next run */
   matchFailed: 'ticket.match.failed',
   matchingRunDone: 'ticket.matching.run_done',

@@ -51,6 +51,7 @@ const invoiceDetailsWith = (
   new InvoiceDetails({
     supplier,
     issuedOn: new Date('2026-11-20'),
+    dueOn: new Date('2026-11-20'),
     totalCents: 1200,
     vatCents: 200,
     vatRateBasisPoints,
@@ -136,6 +137,7 @@ describe('ValidationAnswerService', () => {
         fileAttachmentId: 10,
         supplierId: 7,
         issuedOn: new Date('2026-11-20'),
+        dueOn: new Date('2026-11-20'),
         totalCents: 1200,
         vatCents: 200,
         currency: 'EUR',
@@ -203,7 +205,7 @@ describe('ValidationAnswerService', () => {
         transactions: [
           {
             id: 500,
-            date: '2026-11-20',
+            date: new Date('2026-11-20'),
             amountCents: -1200,
             currency: 'EUR',
             label: 'CB EASYJET',

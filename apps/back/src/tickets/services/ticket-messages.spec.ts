@@ -19,6 +19,7 @@ describe('ticket messages', () => {
         pennylaneId: null,
       },
       issuedOn: new Date('2026-11-01'),
+      dueOn: new Date('2026-11-01'),
       totalCents: 123456,
       vatCents: 20576,
       vatRateBasisPoints: 2000,
@@ -35,6 +36,16 @@ describe('ticket messages', () => {
     expect(recap).toContain('Date: 01/11/2026');
     expect(recap).toContain('Total (incl. VAT): €1,234.56');
     expect(recap).toContain('VAT (20%): €205.76');
+    // paid at once: no due date
+    expect(recap).not.toContain('Due');
+  });
+
+  it('shows the due date of an invoice paid later', () => {
+    const recap = formatValidationRecap(
+      invoiceDetailsWith({ dueOn: new Date('2026-12-01') }),
+    );
+
+    expect(recap).toContain('Date: 01/11/2026\nDue: 01/12/2026');
   });
 
   it('shows the existing supplier under its Pennylane name', () => {

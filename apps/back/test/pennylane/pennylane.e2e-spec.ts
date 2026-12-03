@@ -7,6 +7,7 @@ import {
   PennylaneInvoicesService,
   PennylaneModule,
   PennylaneSuppliersService,
+  PennylaneTransactionsService,
 } from '../../src/pennylane/index.js';
 // not public (the module exports its services only): to read an invoice back
 import { PennylaneClient } from '../../src/pennylane/pennylane.client.js';
@@ -31,6 +32,10 @@ interface SupplierInvoiceBody {
   currency_amount: string;
   currency_tax: string;
   supplier: { id: number } | null;
+  /** YYYY-MM-DD */
+  date: string;
+  /** YYYY-MM-DD */
+  deadline: string;
   /** `complete` (`validation_needed` when imported as incomplete) */
   accounting_status: string;
   reconciled: boolean;
@@ -91,6 +96,7 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
   let accountService: PennylaneAccountService;
   let suppliersService: PennylaneSuppliersService;
   let invoicesService: PennylaneInvoicesService;
+  let transactionsService: PennylaneTransactionsService;
   let client: PennylaneClient;
   let supplierId: number;
 
@@ -109,6 +115,7 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
     accountService = moduleRef.get(PennylaneAccountService);
     suppliersService = moduleRef.get(PennylaneSuppliersService);
     invoicesService = moduleRef.get(PennylaneInvoicesService);
+    transactionsService = moduleRef.get(PennylaneTransactionsService);
     client = moduleRef.get(PennylaneClient);
   });
 
@@ -133,6 +140,7 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
       fileAttachmentId: await upload(label),
       supplierId,
       issuedOn: new Date('2026-11-20T00:00:00Z'),
+      dueOn: new Date('2026-11-20T00:00:00Z'),
       totalCents: 1200,
       vatCents: 200,
       currency: 'EUR',
@@ -179,6 +187,17 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
     });
     expect(Number(invoice.currency_amount)).toBe(12);
     expect(Number(invoice.currency_tax)).toBe(2);
+  });
+
+  it('imports an invoice paid later with its due date', async () => {
+    const id = await importInvoice('due-later', {
+      dueOn: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    expect(await readInvoice(id)).toMatchObject({
+      date: '2026-11-20',
+      deadline: '2026-12-20',
+    });
   });
 
   it('refuses a second invoice with the same external reference', async () => {
@@ -246,22 +265,24 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
       expect(Number(transaction.amount)).toBe(-12.34);
     });
 
-    it('lists the transactions of one day', async () => {
-      const page = await client.request<Page<TransactionBody>>(companyId, {
-        method: 'GET',
-        path: '/transactions',
-        query: {
-          filter: [{ field: 'date', operator: 'eq', value: day }],
-          limit: 100,
-        },
-      });
-      expect(page.items.map((t) => t.id)).toContain(transaction.id);
-      expect(page.items.every((t) => t.date === day)).toBe(true);
+    it('lists the transactions between two days, both included', async () => {
+      const from = new Date(day);
+      const to = new Date('2026-11-22');
+      const transactions = await transactionsService.listBetween(
+        companyId,
+        from,
+        to,
+      );
+      expect(transactions.map((t) => t.id)).toContain(transaction.id);
+      expect(transactions.every((t) => t.date >= from && t.date <= to)).toBe(
+        true,
+      );
     });
 
     it('matches the transaction to an invoice of the same amount', async () => {
       invoiceId = await importInvoice('matching', {
         issuedOn: new Date(`${day}T00:00:00Z`),
+        dueOn: new Date(`${day}T00:00:00Z`),
         totalCents: 1234,
         vatCents: 206,
       });

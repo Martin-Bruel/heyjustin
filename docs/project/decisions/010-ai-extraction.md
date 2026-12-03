@@ -25,6 +25,10 @@ local model.
 - **Rejected for now**: credit notes and refunds (`credit_note`, negative
   amounts), several distinct VAT rates, several receipts in one document,
   any missing or unreadable field, a date after tomorrow.
+- **The due date** (2026-12-03, [022](022-bank-matching-window-and-supplier-label.md)):
+  the AI reports the due date and the payment terms printed; `toExtraction`
+  derives `dueOn` (the issue date when none is printed), and drops a due
+  date it cannot believe instead of rejecting the receipt.
 - **Three modules, `tickets → receipts → ai`**:
   - `ai` is technical: providers, config, and a generic
     `DocumentReaderService.read({ document, schema, instructions })` that

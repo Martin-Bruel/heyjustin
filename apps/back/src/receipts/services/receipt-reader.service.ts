@@ -91,6 +91,7 @@ export class ReceiptReaderService {
         supplierName: supplier.name,
         supplierPennylaneId: supplier.pennylaneId,
         issuedOn: finalExtraction.issuedOn,
+        dueOn: finalExtraction.dueOn,
         totalCents: finalExtraction.totalCents,
         vatCents: finalExtraction.vatCents,
         vatRateBasisPoints: finalExtraction.vatRateBasisPoints,

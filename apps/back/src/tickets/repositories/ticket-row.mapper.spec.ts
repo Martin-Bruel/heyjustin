@@ -14,6 +14,7 @@ const invoiceDetails = new InvoiceDetails({
     registrationNumber: '123456789',
   },
   issuedOn: new Date('2026-11-01'),
+  dueOn: new Date('2026-12-01'),
   totalCents: 1200,
   vatCents: 200,
   vatRateBasisPoints: 2000,

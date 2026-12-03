@@ -5,6 +5,7 @@ export interface SupplierInvoiceImport {
   fileAttachmentId: number;
   supplierId: number;
   issuedOn: Date;
+  dueOn: Date;
   totalCents: number;
   vatCents: number;
   currency: string;

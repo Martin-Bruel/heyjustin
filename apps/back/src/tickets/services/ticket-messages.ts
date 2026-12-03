@@ -1,3 +1,4 @@
+import { fromCents } from '../../utils/index.js';
 import type { InvoiceDetails } from '../models/invoice-details.js';
 import type { Reaction } from '../models/reaction.js';
 import type {
@@ -75,15 +76,20 @@ export function formatValidationRecap(invoiceDetails: InvoiceDetails): string {
     style: 'currency',
     currency: invoiceDetails.currency,
   });
-  // issuedOn is a calendar date stored at UTC midnight
+  // calendar dates, stored at UTC midnight
   const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC' });
+  const { issuedOn, dueOn } = invoiceDetails;
 
   return [
     '🧾 New receipt',
     `Supplier: ${supplierLine(invoiceDetails)}`,
-    `Date: ${dateFormat.format(invoiceDetails.issuedOn)}`,
-    `Total (incl. VAT): ${moneyFormat.format(invoiceDetails.totalCents / 100)}`,
-    `${vatLabel(invoiceDetails.vatRateBasisPoints)}: ${moneyFormat.format(invoiceDetails.vatCents / 100)}`,
+    `Date: ${dateFormat.format(issuedOn)}`,
+    // an invoice paid later: the bank matching waits until then
+    ...(dueOn.getTime() > issuedOn.getTime()
+      ? [`Due: ${dateFormat.format(dueOn)}`]
+      : []),
+    `Total (incl. VAT): ${moneyFormat.format(fromCents(invoiceDetails.totalCents))}`,
+    `${vatLabel(invoiceDetails.vatRateBasisPoints)}: ${moneyFormat.format(fromCents(invoiceDetails.vatCents))}`,
   ].join('\n');
 }
 

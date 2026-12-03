@@ -51,6 +51,7 @@ const invoiceDetailsWith = (
   new InvoiceDetails({
     supplier,
     issuedOn: new Date('2026-11-20'),
+    dueOn: new Date('2026-11-20'),
     totalCents: 1200,
     vatCents: 200,
     vatRateBasisPoints,
@@ -121,6 +122,7 @@ describe('ImportTicketService', () => {
           fileAttachmentId: 10,
           supplierId: 7,
           issuedOn: new Date('2026-11-20'),
+          dueOn: new Date('2026-11-20'),
           totalCents: 1200,
           vatCents: 200,
           currency: 'EUR',

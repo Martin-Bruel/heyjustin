@@ -1,5 +1,6 @@
 import type { PennylaneTransaction } from '../models/pennylane-transaction.js';
 import { Injectable } from '@nestjs/common';
+import { formatDay, parseDay, toCents } from '../../utils/index.js';
 import { PennylaneClient } from '../pennylane.client.js';
 import type { PennylaneTransactionBody } from '../models/pennylane-api.types.js';
 
@@ -8,25 +9,37 @@ import type { PennylaneTransactionBody } from '../models/pennylane-api.types.js'
 export class PennylaneTransactionsService {
   constructor(private readonly pennylaneClient: PennylaneClient) {}
 
-  /** Every booked transaction of one day (100 per request). */
-  async listOn(
+  /**
+   * Every booked transaction from one day to another, both included
+   * (calendar days at UTC midnight; 100 per request).
+   */
+  async listBetween(
     companyId: string,
-    date: string,
+    from: Date,
+    to: Date,
   ): Promise<PennylaneTransaction[]> {
     const transactions =
       await this.pennylaneClient.listAll<PennylaneTransactionBody>(companyId, {
         path: '/transactions',
-        query: { filter: [{ field: 'date', operator: 'eq', value: date }] },
+        query: {
+          filter: [
+            { field: 'date', operator: 'gteq', value: formatDay(from) },
+            { field: 'date', operator: 'lteq', value: formatDay(to) },
+          ],
+        },
       });
     return transactions.map(toTransaction);
   }
 }
 
 function toTransaction(body: PennylaneTransactionBody): PennylaneTransaction {
-  const amountCents = centsOf(body.currency_amount);
+  const date = parseDay(body.date);
+  if (!date) throw new RangeError(`Not a day: ${JSON.stringify(body.date)}`);
+  // amounts are decimal strings ("-12.34")
+  const amountCents = toCents(Number(body.currency_amount));
   return {
     id: body.id,
-    date: body.date,
+    date,
     amountCents,
     currency: body.currency ?? 'EUR',
     label: body.label,
@@ -34,15 +47,6 @@ function toTransaction(body: PennylaneTransactionBody): PennylaneTransaction {
     outstandingCents:
       body.outstanding_balance === null
         ? Math.abs(amountCents)
-        : centsOf(body.outstanding_balance),
+        : toCents(Number(body.outstanding_balance)),
   };
-}
-
-/** "-12.34" → -1234; "12.0" → 1200. */
-function centsOf(amount: string): number {
-  const cents = Math.round(Number(amount) * 100);
-  if (!Number.isSafeInteger(cents)) {
-    throw new RangeError(`Not an amount: ${JSON.stringify(amount)}`);
-  }
-  return cents;
 }

@@ -89,6 +89,7 @@ export class ImportTicketService {
           fileAttachmentId,
           supplierId,
           issuedOn: invoiceDetails.issuedOn,
+          dueOn: invoiceDetails.dueOn,
           totalCents: invoiceDetails.totalCents,
           vatCents: invoiceDetails.vatCents,
           currency: invoiceDetails.currency,

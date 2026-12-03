@@ -14,6 +14,8 @@ function reading(overrides: Partial<ReceiptReading> = {}): ReceiptReading {
     supplierRegistrationNumber: null,
     matchedSupplierId: null,
     issuedOn: '2026-11-01',
+    dueOn: null,
+    paymentTermDays: null,
     totalAmount: 1234.56,
     vatAmount: 205.76,
     vatRates: [20],
@@ -119,6 +121,40 @@ describe('toExtraction', () => {
       name: 'Boulangerie Paul',
       vatNumber: 'FR40123456789',
       registrationNumber: '123456789',
+    });
+  });
+
+  describe('the due date', () => {
+    const dueOnOf = (overrides: Partial<ReceiptReading>) =>
+      toExtraction(reading(overrides)).dueOn.toISOString().slice(0, 10);
+
+    it('is the issue date when no due date nor terms are printed: paid at once', () => {
+      expect(dueOnOf({})).toBe('2026-11-01');
+    });
+
+    it('is the due date printed', () => {
+      expect(dueOnOf({ dueOn: '2026-12-01', paymentTermDays: 45 })).toBe(
+        '2026-12-01',
+      );
+    });
+
+    it('is the issue date plus the terms printed, without a due date', () => {
+      expect(dueOnOf({ paymentTermDays: 30 })).toBe('2026-12-01');
+    });
+
+    it.each([
+      ['before the issue date', { dueOn: '2026-10-31' }],
+      ['more than 90 days after it', { dueOn: '2027-02-01' }],
+      ['not a date', { dueOn: '01/12/2026' }],
+      ['negative terms', { paymentTermDays: -30 }],
+    ])('drops a due date %s, not the receipt', (_case, overrides) => {
+      expect(dueOnOf(overrides)).toBe('2026-11-01');
+    });
+
+    it('falls back on the terms when the due date printed is dropped', () => {
+      expect(dueOnOf({ dueOn: '2026-10-31', paymentTermDays: 30 })).toBe(
+        '2026-12-01',
+      );
     });
   });
 });

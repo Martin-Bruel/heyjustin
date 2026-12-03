@@ -19,9 +19,17 @@ src/<module>/
 ├── repositories/   # persistence (+ row mappers)
 ├── models/         # entities, value objects, state machines
 ├── errors/         # business errors of the module
+├── utils/          # pure functions and the constants they use, one subject per file
 ├── index.ts        # public API
 └── <module>.module.ts
 ```
+
+`utils/` holds the pure functions of one subject and their constants (no
+I/O, no state, no Nest provider), pulled out of the service that uses them so
+it reads as the flow: `bank-label.util.ts`. One file per subject, named
+`<subject>.util.ts` as in Nest's own `packages/common/utils/`, never a
+catch-all `utils.ts`; a constant used by one file only stays in that file.
+What several modules use goes to the global `src/utils/` (below).
 
 Only create the folders a module needs. A small technical module may have no
 role folder at all. A folder per provider is fine inside a technical module
@@ -77,5 +85,12 @@ tickets ──▶ users ──▶ messaging
 
 A type used by several modules (e.g. `Channel`) is defined in the module that
 owns the concept (`messaging`) and imported from its `index.ts`. Avoid a
-`shared/` folder: it becomes a dumping ground coupling every module. Create a
-shared kernel only for a real concept with no natural owner (e.g. `Money`).
+`shared/` folder: it becomes a dumping ground coupling every module.
+
+The one exception is `src/utils/`, imported from its `index.ts`: pure
+functions for a concept no module owns, used by several of them, one
+`<subject>.util.ts` per concept. Today: `calendar-day.util.ts` (a day is a
+`Date` at UTC midnight: `parseDay`, `formatDay`, `addDays`) and
+`money.util.ts` (integer cents: `toCents`, `fromCents`, `formatCents`).
+Business rules never go there, only conversions and arithmetic on such a
+concept; a function used by one module stays in that module's `utils/`.

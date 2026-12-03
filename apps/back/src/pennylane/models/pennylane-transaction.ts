@@ -1,8 +1,8 @@
 /** A bank transaction, amounts in cents of `currency`. */
 export interface PennylaneTransaction {
   id: number;
-  /** YYYY-MM-DD */
-  date: string;
+  /** a calendar day, at UTC midnight */
+  date: Date;
   /** signed: a debit is negative */
   amountCents: number;
   currency: string;
