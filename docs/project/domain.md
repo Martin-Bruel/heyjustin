@@ -129,6 +129,15 @@ silently: Pennylane and the database only, nothing to the user
    through the API, `MATCHED`. Otherwise the ticket waits for the next
    run.
 
+## Asking for a summary (implemented)
+
+[Decision 023](decisions/023-conversation-without-follow-up.md). Nothing is
+sent after the recap: the user sends `summary` and gets, as a reply, every
+change of their tickets since their last summary (30 days at most), grouped
+by what became of them (matched, to be matched by the accountant, waiting
+for the payment, not imported, waiting for the validation). The recap ends
+with a line naming the command.
+
 ## Modules
 
 ```

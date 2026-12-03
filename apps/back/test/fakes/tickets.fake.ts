@@ -21,10 +21,18 @@ import type { TicketRepository } from '../../src/tickets/repositories/ticket.rep
 export function inMemoryTickets() {
   const rows = new Map<string, TicketRow>();
   const files = new Map<string, TicketFile>();
-  const rowOf = (ticket: Ticket): TicketRow => ({
-    ...toTicketRow(ticket),
-    updatedAt: new Date(),
-  });
+  /** The row to store; `statusChangedAt` moves only with the status. */
+  const rowOf = (ticket: Ticket): TicketRow => {
+    const stored = rows.get(ticket.id);
+    return {
+      ...toTicketRow(ticket),
+      updatedAt: new Date(),
+      statusChangedAt:
+        stored && stored.status === ticket.status
+          ? stored.statusChangedAt
+          : new Date(),
+    };
+  };
   const repository = {
     findById: async (id: string) => {
       const row = rows.get(id);
@@ -51,6 +59,13 @@ export function inMemoryTickets() {
       return true;
     },
     findFile: async (ticketId: string) => files.get(ticketId) ?? null,
+    findChangedSince: async (userId: string, since: Date) =>
+      [...rows.values()]
+        .filter((row) => row.userId === userId && row.statusChangedAt > since)
+        .sort(
+          (a, b) => a.statusChangedAt.getTime() - b.statusChangedAt.getTime(),
+        )
+        .map(toTicket),
     findPendingMatch: async (companyId: string) =>
       [...rows.values()]
         .filter(

@@ -7,7 +7,9 @@ import { type User, UserMessagesService } from '../../users/index.js';
 import { SourceMessage } from '../models/source-message.js';
 import { TicketFile } from '../models/ticket-file.js';
 import { ReceiveTicketService } from '../services/receive-ticket.service.js';
+import { SendSummaryService } from '../services/send-summary.service.js';
 import { TicketNotifierService } from '../services/ticket-notifier.service.js';
+import { SUMMARY_COMMAND } from '../services/ticket-messages.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 
 /**
@@ -22,8 +24,9 @@ const SUPPORTED_RECEIPT_TYPES: ReadonlySet<string> = new Set([
 
 /**
  * Entry point of tickets for messages, the same for every channel: turns a
- * message with a receipt attached into an IncomingDocument. Not a Nest
- * @Controller: it receives events, not HTTP requests.
+ * message with a receipt attached into an IncomingDocument, and the text
+ * `summary` into a summary. Not a Nest @Controller: it receives events, not
+ * HTTP requests.
  *
  * Subscribes through UserMessagesService: only registered users get here,
  * with their sender already identified.
@@ -42,6 +45,7 @@ export class TicketMessageHandler implements OnModuleInit {
     private readonly userMessagesService: UserMessagesService,
     private readonly messagingGateway: MessagingGateway,
     private readonly receiveTicketService: ReceiveTicketService,
+    private readonly sendSummaryService: SendSummaryService,
     private readonly ticketNotifierService: TicketNotifierService,
   ) {}
 
@@ -52,16 +56,20 @@ export class TicketMessageHandler implements OnModuleInit {
   }
 
   async handle(message: IncomingMessage, sender: User): Promise<void> {
+    const sourceMessage = new SourceMessage(message.channel, message.messageId);
+
     if (message.attachments.length === 0) {
-      // plain text: not a receipt
+      if (message.text?.trim().toLowerCase() === SUMMARY_COMMAND) {
+        await this.sendSummaryService.send(sender, sourceMessage);
+        return;
+      }
+      // any other text: not a receipt
       this.logger.debug('Message without file ignored', {
         event: TICKET_LOG_EVENTS.messageIgnored,
         reason: 'no_file',
       });
       return;
     }
-
-    const sourceMessage = new SourceMessage(message.channel, message.messageId);
 
     // fail fast: one file per message, whatever its type
     if (message.attachments.length > 1) {

@@ -10,7 +10,8 @@ import { toTicket, toTicketRow } from './ticket-row.mapper.js';
  * Stores and loads tickets. Takes and returns domain Tickets only: services
  * never see a Prisma type, the mapper converts the flat row to the state union.
  * Logs every status change it saves (`ticket.status.changed`, with the
- * issue of a FAILED or MANUAL ticket), so flows do not.
+ * issue of a FAILED or MANUAL ticket), so flows do not, and records when it
+ * happened (`statusChangedAt`, for the summary).
  */
 @Injectable()
 export class TicketRepository {
@@ -39,6 +40,15 @@ export class TicketRepository {
       distinct: ['companyId'],
     });
     return rows.map((row) => row.companyId);
+  }
+
+  /** The user's tickets whose status changed after `since`, the oldest first. */
+  async findChangedSince(userId: string, since: Date): Promise<Ticket[]> {
+    const rows = await this.prismaService.ticket.findMany({
+      where: { userId, statusChangedAt: { gt: since } },
+      orderBy: { statusChangedAt: 'asc' },
+    });
+    return rows.map(toTicket);
   }
 
   /** Used for idempotency: a channel may deliver the same message several times. */
@@ -79,10 +89,12 @@ export class TicketRepository {
       where: { id },
       select: { status: true },
     });
-    await this.prismaService.ticket.update({ where: { id }, data });
-    if (stored && stored.status !== ticket.status) {
-      this.logStatusChange(stored.status, ticket);
-    }
+    const statusChanged = stored !== null && stored.status !== ticket.status;
+    await this.prismaService.ticket.update({
+      where: { id },
+      data: statusChanged ? { ...data, statusChangedAt: new Date() } : data,
+    });
+    if (statusChanged) this.logStatusChange(stored.status, ticket);
   }
 
   /**
@@ -94,14 +106,13 @@ export class TicketRepository {
     expected: Ticket['status'],
   ): Promise<boolean> {
     const { id, ...data } = toTicketRow(ticket);
+    const statusChanged = expected !== ticket.status;
     const { count } = await this.prismaService.ticket.updateMany({
       where: { id, status: expected },
-      data,
+      data: statusChanged ? { ...data, statusChangedAt: new Date() } : data,
     });
     const saved = count === 1;
-    if (saved && expected !== ticket.status) {
-      this.logStatusChange(expected, ticket);
-    }
+    if (saved && statusChanged) this.logStatusChange(expected, ticket);
     return saved;
   }
 

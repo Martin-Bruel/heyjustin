@@ -20,6 +20,10 @@ export const TICKET_LOG_EVENTS = {
   recapNotSent: 'ticket.recap.not_sent',
   /** a reply to a rejected message (several files, unsupported type) could not be sent */
   replyNotSent: 'ticket.reply.not_sent',
+  /** the summary asked by the user was sent (`ticketCount`: tickets told) */
+  summarySent: 'ticket.summary.sent',
+  /** the summary could not be sent: the next one covers the same period */
+  summaryNotSent: 'ticket.summary.not_sent',
   /** a click on a recap that is not this user's, or already answered */
   clickIgnored: 'ticket.click.ignored',
   importSucceeded: 'ticket.import.succeeded',

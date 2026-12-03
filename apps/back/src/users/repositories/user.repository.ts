@@ -11,9 +11,9 @@ const USER_FIELDS = {
 } as const;
 
 /**
- * Users: who is registered, on which channel, with which identity.
- * Lookup only, used directly by other modules (exported by UsersModule).
- * Uses Prisma directly, like every repository of the app.
+ * Users: who is registered, on which channel, with which identity, and when
+ * they last got a summary. Used directly by other modules (exported by
+ * UsersModule). Uses Prisma directly, like every repository of the app.
  */
 @Injectable()
 export class UserRepository {
@@ -31,6 +31,22 @@ export class UserRepository {
     return this.prismaService.user.findUnique({
       where: { channel_externalId: { channel, externalId } },
       select: USER_FIELDS,
+    });
+  }
+
+  /** When the user last got a summary of their tickets (registered: then). */
+  async findLastSummaryAt(userId: string): Promise<Date> {
+    const { lastSummaryAt } = await this.prismaService.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { lastSummaryAt: true },
+    });
+    return lastSummaryAt;
+  }
+
+  async saveLastSummaryAt(userId: string, at: Date): Promise<void> {
+    await this.prismaService.user.update({
+      where: { id: userId },
+      data: { lastSummaryAt: at },
     });
   }
 }

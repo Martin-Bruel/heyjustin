@@ -8,6 +8,7 @@ import type {
   IncomingDocument,
   ReceiveTicketService,
 } from '../services/receive-ticket.service.js';
+import type { SendSummaryService } from '../services/send-summary.service.js';
 import type { TicketNotifierService } from '../services/ticket-notifier.service.js';
 import { TicketMessageHandler } from './ticket-message.handler.js';
 
@@ -31,6 +32,7 @@ function setup() {
     fileCount: number;
   }[] = [];
   const unsupported: SourceMessage[] = [];
+  const summaries: { sender: User; command: SourceMessage }[] = [];
 
   const userMessages = {
     onUserMessage: () => {},
@@ -63,27 +65,36 @@ function setup() {
     },
   } as unknown as TicketNotifierService;
 
+  const sendSummary = {
+    send: async (sender: User, command: SourceMessage) => {
+      summaries.push({ sender, command });
+    },
+  } as unknown as SendSummaryService;
+
   return {
     handler: new TicketMessageHandler(
       userMessages,
       messaging,
       receiveTicket,
+      sendSummary,
       notifier,
     ),
     downloads,
     received,
     requests,
     unsupported,
+    summaries,
   };
 }
 
 const message = (
   attachments: IncomingMessage['attachments'],
+  text: string | null = 'lunch',
 ): IncomingMessage => ({
   channel: 'DISCORD',
   senderId: 'alice',
   messageId: 'm1',
-  text: 'lunch',
+  text,
   attachments,
 });
 
@@ -160,13 +171,45 @@ describe('TicketMessageHandler', () => {
     expect(unsupported).toEqual([{ channel: 'DISCORD', messageId: 'm1' }]);
   });
 
-  it('ignores a message without a file', async () => {
-    const { handler, downloads, requests, unsupported } = setup();
+  it.each(['summary', '  Summary ', 'SUMMARY'])(
+    'sends the summary on the command %o',
+    async (text) => {
+      const { handler, summaries } = setup();
 
-    await handler.handle(message([]), alice);
+      await handler.handle(message([], text), alice);
 
-    expect(downloads).toEqual([]);
-    expect(requests).toEqual([]);
-    expect(unsupported).toEqual([]);
+      expect(summaries).toEqual([
+        {
+          sender: alice,
+          command: expect.objectContaining({
+            channel: 'DISCORD',
+            messageId: 'm1',
+          }),
+        },
+      ]);
+    },
+  );
+
+  it.each(['lunch', 'my summary please', null])(
+    'ignores another message without a file: %o',
+    async (text) => {
+      const { handler, downloads, requests, unsupported, summaries } = setup();
+
+      await handler.handle(message([], text), alice);
+
+      expect(downloads).toEqual([]);
+      expect(requests).toEqual([]);
+      expect(unsupported).toEqual([]);
+      expect(summaries).toEqual([]);
+    },
+  );
+
+  it('reads a receipt sent with the text "summary" as a receipt', async () => {
+    const { handler, received, summaries } = setup();
+
+    await handler.handle(message([pdf], 'summary'), alice);
+
+    expect(received).toHaveLength(1);
+    expect(summaries).toEqual([]);
   });
 });

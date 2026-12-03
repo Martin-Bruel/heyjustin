@@ -11,6 +11,7 @@ import { TicketMatchingJob } from './jobs/ticket-matching.job.js';
 import { TicketRepository } from './repositories/ticket.repository.js';
 import { ImportTicketService } from './services/import-ticket.service.js';
 import { MatchTicketsService } from './services/match-tickets.service.js';
+import { SendSummaryService } from './services/send-summary.service.js';
 import { ReceiveTicketService } from './services/receive-ticket.service.js';
 import { TicketNotifierService } from './services/ticket-notifier.service.js';
 import { TicketReactionService } from './services/ticket-reaction.service.js';
@@ -47,6 +48,7 @@ import { ValidationAnswerService } from './services/validation-answer.service.js
     ValidationAnswerService,
     ImportTicketService,
     MatchTicketsService,
+    SendSummaryService,
     TicketReactionService,
     TicketNotifierService,
 

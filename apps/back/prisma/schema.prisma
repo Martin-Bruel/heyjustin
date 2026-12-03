@@ -24,6 +24,7 @@ model User {
   channel       Channel // a user talks to us on exactly one messaging channel
   externalId    String // the user on that channel: phone number on WhatsApp ("33612345678"), user id on Discord
   lastInboundAt DateTime? // WhatsApp only: opens the 24-hour messaging window
+  lastSummaryAt DateTime  @default(now()) // the last summary sent: the next one tells what changed since (a new user: nothing before)
   createdAt     DateTime  @default(now())
 
   company Company  @relation(fields: [companyId], references: [id])
@@ -89,6 +90,8 @@ model Ticket {
 
   issue String? // FAILED: why, shown to the user; MANUAL: why the bank match is left to the accountant
 
+  statusChangedAt DateTime @default(now()) // set by the repository: the summary tells what changed since the last one
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -98,6 +101,7 @@ model Ticket {
 
   @@unique([channel, sourceMessageId]) // message ids are only unique within a channel
   @@index([companyId, status])
+  @@index([userId, statusChangedAt])
 }
 
 // Image or PDF received on WhatsApp, deleted once the ticket reaches a final state

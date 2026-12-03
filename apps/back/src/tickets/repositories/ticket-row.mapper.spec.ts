@@ -35,6 +35,7 @@ const newTicket = () =>
 const asRow = (ticket: Ticket): TicketRow => ({
   ...toTicketRow(ticket),
   updatedAt: new Date(),
+  statusChangedAt: new Date(),
 });
 
 describe('ticket row mapper', () => {

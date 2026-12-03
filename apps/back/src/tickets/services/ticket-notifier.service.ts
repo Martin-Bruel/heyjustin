@@ -11,6 +11,7 @@ import {
   EMOJI_BY_REACTION,
   formatOneReceiptPerMessage,
   formatProcessingFailure,
+  formatSummary,
   formatUnsupportedFile,
   formatValidationRecap,
 } from './ticket-messages.js';
@@ -106,6 +107,25 @@ export class TicketNotifierService {
     });
     this.logger.log('Validation requested', {
       event: TICKET_LOG_EVENTS.validationRequested,
+    });
+  }
+
+  /**
+   * Sends the summary of the user's tickets changed `since`, as a reply to
+   * their command. Throws when it cannot be sent: the period is then not
+   * counted as told.
+   */
+  async sendSummary(
+    command: SourceMessage,
+    sender: User,
+    tickets: Ticket[],
+    since: Date,
+  ): Promise<void> {
+    await this.messagingGateway.send({
+      channel: command.channel,
+      recipientId: sender.externalId,
+      text: formatSummary(tickets, since),
+      replyToMessageId: command.messageId,
     });
   }
 
