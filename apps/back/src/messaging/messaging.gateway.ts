@@ -9,7 +9,6 @@ import type {
 } from './channel-strategy.js';
 import type {
   IncomingAttachment,
-  MessageEdit,
   OutgoingMessage,
   ProcessingTarget,
   ReactionUpdate,
@@ -82,10 +81,6 @@ export class MessagingGateway {
   /** Returns the id of the sent message on the app. */
   async send({ channel, ...message }: OutgoingMessage): Promise<string> {
     return this.strategyFor(channel).send(message);
-  }
-
-  async edit({ channel, ...edit }: MessageEdit): Promise<void> {
-    await this.strategyFor(channel).edit(edit);
   }
 
   async showProcessing(

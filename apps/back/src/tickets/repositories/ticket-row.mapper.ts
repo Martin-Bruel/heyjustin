@@ -35,7 +35,6 @@ export function toTicketRow(ticket: Ticket) {
     createdAt: ticket.createdAt,
     status: state.status,
     displayedReaction: ticket.displayedReaction,
-    recapMessageId: ticket.recapMessageId,
 
     supplierName: invoiceDetails?.supplier.name ?? null,
     supplierVatNumber: invoiceDetails?.supplier.vatNumber ?? null,
@@ -70,7 +69,6 @@ export function toTicket(row: TicketRow): Ticket {
     caption: row.caption,
     createdAt: row.createdAt,
     displayedReaction: row.displayedReaction,
-    recapMessageId: row.recapMessageId,
     state: STATE_BUILDERS[row.status](row),
   });
 }

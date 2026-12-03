@@ -1,6 +1,6 @@
 # 014: No reaction before the import, a processing indicator while reading
 
-Date: 2026-11-26 · Status: accepted · Supersedes [006](006-pending-reaction-on-reception.md)
+Date: 2026-11-26 · Status: accepted · Supersedes [006](006-pending-reaction-on-reception.md) · Reactions after the import (🕓 ✅ ⚠️) superseded by [023](023-conversation-without-follow-up.md): 📥 only
 
 ## Context
 

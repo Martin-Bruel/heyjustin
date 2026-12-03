@@ -86,17 +86,6 @@ export class TicketRepository {
   }
 
   /**
-   * Saves the recap's message id only: never overwrites a status changed
-   * meanwhile (a click on that recap).
-   */
-  async saveRecapMessageId(ticket: Ticket): Promise<void> {
-    await this.prismaService.ticket.update({
-      where: { id: ticket.id },
-      data: { recapMessageId: ticket.recapMessageId },
-    });
-  }
-
-  /**
    * Saves the ticket only if it is still `expected` in the database: false
    * when another flow changed it first (e.g. a double click on Validate).
    */

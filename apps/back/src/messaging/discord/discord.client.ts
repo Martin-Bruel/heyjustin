@@ -154,23 +154,6 @@ export class DiscordClient
     signal.addEventListener('abort', stopTyping, { once: true });
   }
 
-  /** Replaces the text and buttons of one of the bot's DMs. */
-  async editDirectMessage(params: {
-    userId: string;
-    messageId: string;
-    content: string;
-    buttons?: DiscordButton[];
-  }): Promise<void> {
-    const message = await this.fetchDirectMessage(
-      params.userId,
-      params.messageId,
-    );
-    await message.edit({
-      content: params.content,
-      components: params.buttons?.length ? [toButtonRow(params.buttons)] : [],
-    });
-  }
-
   async download(url: string): Promise<Buffer> {
     const response = await fetch(url);
     if (!response.ok) {

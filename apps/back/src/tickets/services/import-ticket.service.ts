@@ -126,7 +126,7 @@ export class ImportTicketService {
       }
     }
 
-    // Save the ticket and sync the reaction (🕓 or ❌)
+    // Save the ticket and sync the reaction (📥 or ❌)
     await this.ticketRepository.save(ticket);
     await this.ticketReactionService.syncReaction(ticket);
   }

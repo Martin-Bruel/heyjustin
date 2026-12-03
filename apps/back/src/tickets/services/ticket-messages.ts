@@ -1,10 +1,7 @@
 import { fromCents } from '../../utils/index.js';
 import type { InvoiceDetails } from '../models/invoice-details.js';
 import type { Reaction } from '../models/reaction.js';
-import type {
-  ManualMatchingIssue,
-  TicketState,
-} from '../models/ticket-state.js';
+import type { ManualMatchingIssue } from '../models/ticket-state.js';
 
 /**
  * How tickets show up in messages, the same on every channel.
@@ -13,9 +10,7 @@ import type {
  */
 
 export const EMOJI_BY_REACTION: Record<Reaction, string> = {
-  PENDING: '🕓',
-  MATCHED: '✅',
-  MANUAL: '⚠️',
+  IMPORTED: '📥',
   FAILED: '❌',
   DUPLICATE: '🔁',
   CANCELLED: '🚫',
@@ -41,34 +36,6 @@ export function formatManualMatching(issue: ManualMatchingIssue): string {
 
 export function formatUnsupportedFile(): string {
   return 'I cannot read this file type. Please send the receipt as a photo (JPEG or PNG) or a PDF.';
-}
-
-/**
- * The recap once answered: the same text, followed by what became of the
- * ticket (it has no buttons any more). `null` while it awaits an answer.
- */
-export function formatAnsweredRecap(state: TicketState): string | null {
-  const outcomeLine = recapOutcomeLine(state);
-  return outcomeLine && 'invoiceDetails' in state && state.invoiceDetails
-    ? `${formatValidationRecap(state.invoiceDetails)}\n\n${outcomeLine}`
-    : null;
-}
-
-function recapOutcomeLine(state: TicketState): string | null {
-  switch (state.status) {
-    case 'IMPORTING':
-      return '⏳ Importing into Pennylane…';
-    case 'PENDING_MATCH':
-    case 'MATCHED':
-    case 'MANUAL':
-      return '📥 Imported into Pennylane.';
-    case 'CANCELLED':
-      return '🚫 Cancelled.';
-    case 'FAILED':
-      return `❌ Not imported: ${state.issue}. Please send the receipt again.`;
-    default:
-      return null;
-  }
 }
 
 export function formatValidationRecap(invoiceDetails: InvoiceDetails): string {

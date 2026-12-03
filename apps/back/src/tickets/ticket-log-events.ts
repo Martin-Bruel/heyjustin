@@ -13,7 +13,7 @@ export const TICKET_LOG_EVENTS = {
   extractionFailed: 'ticket.extraction.failed',
   /** the "is typing…" indicator failed; the flow went on */
   processingNotShown: 'ticket.processing.not_shown',
-  /** the FAILED or MANUAL reply could not be sent; the reaction still shows it */
+  /** the FAILED reply could not be sent; the reaction still shows it */
   issueNotReported: 'ticket.issue.not_reported',
   validationRequested: 'ticket.validation.requested',
   /** the recap could not be sent: the ticket is FAILED (it could never be answered) */
@@ -36,7 +36,5 @@ export const TICKET_LOG_EVENTS = {
   matchSkipped: 'ticket.match.skipped',
   /** a reaction could not be shown; the status is saved */
   reactionNotUpdated: 'ticket.reaction.not_updated',
-  /** the recap could not be rewritten; the ticket went on */
-  recapUpdateFailed: 'ticket.recap.update_failed',
   reactionUpdated: 'ticket.reaction.updated',
 } as const;

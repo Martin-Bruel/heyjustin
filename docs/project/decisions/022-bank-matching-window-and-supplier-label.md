@@ -69,7 +69,7 @@ was matched with easyJet); its own matching suggestions are not in the API.
 - A word in common is enough ("PAUL" in "PAULINE"): with the exact amount,
   a wrong match stays unlikely, not impossible.
 - An invoice with terms waits up to 10 days after its due date before
-  `MANUAL`, 🕓 shown meanwhile.
+  `MANUAL`, 📥 shown meanwhile.
 - "30 days end of month" is read as 30 days: a payment at the end of the
   next month falls outside the window, `MANUAL`.
 - Left for later, to weigh with `ticket.match.summary` on real use: the

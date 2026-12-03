@@ -38,9 +38,9 @@ RECEIVED ──recordInvoiceDetails──▶ AWAITING_VALIDATION ──startImpo
 | `RECEIVED` | File stored, reading in progress | — | — ("is typing…") |
 | `AWAITING_VALIDATION` | Recap sent, waiting for the user | invoice details | — (the recap) |
 | `IMPORTING` | Validated, Pennylane import in progress | invoice details, Pennylane supplier id once it exists | — (the recap) |
-| `PENDING_MATCH` | Imported in Pennylane, bank transaction not there yet | invoice details, Pennylane supplier + invoice ids | 🕓 |
-| `MATCHED` | Matched with a bank transaction (final; which one, Pennylane keeps) | invoice details, Pennylane ids | ✅ |
-| `MANUAL` | Imported, the bank match left to the accountant, by hand in Pennylane (final; not to be sent again) | invoice details, Pennylane ids, issue (`invoice_not_in_pennylane` or `no_match_in_time`) | ⚠️ |
+| `PENDING_MATCH` | Imported in Pennylane, bank transaction not there yet | invoice details, Pennylane supplier + invoice ids | 📥 |
+| `MATCHED` | Matched with a bank transaction (final; which one, Pennylane keeps) | invoice details, Pennylane ids | 📥 (the matching is never shown) |
+| `MANUAL` | Imported, the bank match left to the accountant, by hand in Pennylane (final; not to be sent again) | invoice details, Pennylane ids, issue (`invoice_not_in_pennylane` or `no_match_in_time`) | 📥 (the matching is never shown) |
 | `FAILED` | Processing failed, the user must send it again (final) | issue (a fixed text, shown to the user), invoice details if it got that far | ❌ |
 | `CANCELLED` | The user rejected the recap (final) | invoice details | 🚫 |
 | `DUPLICATE` | Already sent before (final) | — | 🔁 |
@@ -68,8 +68,8 @@ No reaction before the import: the conversation shows the progress
    ([decision 010](decisions/010-ai-extraction.md)); the receipt is attached
    to an existing supplier or marked as new
    ([decision 012](decisions/012-supplier-matching.md)): success → the
-   ticket records its invoice details, `AWAITING_VALIDATION`, and the recap is sent as a reply (its message id saved
-   on the ticket as soon as sent, alone, so any flow can rewrite it); failure or
+   ticket records its invoice details, `AWAITING_VALIDATION`, and the recap is
+   sent as a reply (never rewritten, [decision 023](decisions/023-conversation-without-follow-up.md)); failure or
    rejection, or a recap that cannot be sent (the ticket could never be
    answered) → `FAILED` with the issue, told as a reply (which also ends
    "is typing…"), then ❌ is shown.
@@ -92,30 +92,33 @@ files, unsupported type) are best-effort, like every message but the recap.
 2. `tickets` ignores a click on another user's ticket, or on a ticket no
    longer `AWAITING_VALIDATION` (the new status is saved only if it still is:
    a double click imports once).
-3. *Cancel* → `CANCELLED`, 🚫, the recap says so.
-4. *Validate* → `IMPORTING`, the recap loses its buttons ("Importing…"), then:
+3. *Cancel* → `CANCELLED`, 🚫.
+4. *Validate* → `IMPORTING`, then:
    the supplier is created in Pennylane if new, the file is uploaded, the
    supplier invoice is imported with the ticket id as `external_reference`
    (refused twice by Pennylane); an import cut halfway is not resumed
-   ([decision 020](decisions/020-import-runs-once.md)). Success → `PENDING_MATCH`, the recap says
-   "Imported", 🕓 is shown, and the bank match is tried at once;
-   failure → `FAILED` with the reason, ❌, the recap asks to send it again.
+   ([decision 020](decisions/020-import-runs-once.md)). Success → `PENDING_MATCH`, 📥;
+   failure → `FAILED` with the reason, ❌ only.
+
+No message after the recap, and the recap is never rewritten: its buttons
+stay, a later click is ignored silently
+([decision 023](decisions/023-conversation-without-follow-up.md)).
 
 ## Following the bank match (implemented)
 
 Decisions [016](decisions/016-bank-matching.md) and
-[022](decisions/022-bank-matching-window-and-supplier-label.md). Right after the import, then
-every 3 hours (`TicketMatchingJob`), company by company
-(`MatchTicketsService.matchCompany`):
+[022](decisions/022-bank-matching-window-and-supplier-label.md). Every 3 hours
+(`TicketMatchingJob`), company by company (`MatchTicketsService.matchCompany`),
+silently: Pennylane and the database only, nothing to the user
+([decision 023](decisions/023-conversation-without-follow-up.md)):
 
 1. The company's `PENDING_MATCH` tickets and their Pennylane invoices are
    read, then sorted into three groups:
    - **already matched**: the invoice is reconciled in Pennylane (by the
-     accountant, or Pennylane itself) → `MATCHED`, ✅;
+     accountant, or Pennylane itself) → `MATCHED`;
    - **out of scope**: the invoice was deleted or archived in Pennylane, or
      10 days passed since its due date (or its import, when later) →
-     `MANUAL` with that issue, told as a reply (why, and not to send it
-     again), then ⚠️;
+     `MANUAL` with that issue;
    - **awaiting a match**: the others.
 2. For those awaiting a match, the transactions of their payment windows
    (3 days before the issue date to 10 days after the due date) are listed.
@@ -123,7 +126,7 @@ every 3 hours (`TicketMatchingJob`), company by company
    yet; it picks the single one whose label names its supplier, else the
    single one of its due date (the issue date for a receipt paid at once).
    A pick no other ticket contests → matched
-   through the API, `MATCHED`, ✅. Otherwise the ticket waits for the next
+   through the API, `MATCHED`. Otherwise the ticket waits for the next
    run.
 
 ## Modules

@@ -1,29 +1,16 @@
 import { Logger } from '@nestjs/common';
-import { MessagingGateway } from '../../messaging/index.js';
 import {
   PennylaneApiError,
   type PennylaneTransaction,
 } from '../../pennylane/index.js';
 import { InvoiceDetails } from '../models/invoice-details.js';
-import type { User } from '../../users/index.js';
 import { PennylaneInfo } from '../models/pennylane-info.js';
 import { SourceMessage } from '../models/source-message.js';
 import { Ticket } from '../models/ticket.js';
 import { TicketFile } from '../models/ticket-file.js';
-import { RecordingStrategy } from '../../../test/fakes/messaging.fake.js';
 import { fakePennylane } from '../../../test/fakes/pennylane.fake.js';
 import { inMemoryTickets } from '../../../test/fakes/tickets.fake.js';
-import { fakeUsers } from '../../../test/fakes/users.fake.js';
 import { MatchTicketsService } from './match-tickets.service.js';
-import { TicketNotifierService } from './ticket-notifier.service.js';
-import { TicketReactionService } from './ticket-reaction.service.js';
-
-const alice: User = {
-  id: 'u1',
-  companyId: 'c1',
-  channel: 'DISCORD',
-  externalId: 'discord-alice',
-};
 
 const NOW = new Date('2026-11-30T12:00:00Z');
 const daysAgo = (days: number) =>
@@ -42,7 +29,7 @@ const debit = (
 });
 
 /**
- * An imported ticket, 🕓 shown, its invoice `invoiceId` in Pennylane: by
+ * An imported ticket, 📥 shown, its invoice `invoiceId` in Pennylane: by
  * default an easyJet receipt of 2026-11-20, paid at once.
  */
 function pendingTicket(
@@ -60,7 +47,7 @@ function pendingTicket(
   const ticket = Ticket.create({
     id,
     companyId: 'c1',
-    userId: alice.id,
+    userId: 'u1',
     source: new SourceMessage('DISCORD', `m-${id}`),
   });
   ticket.recordInvoiceDetails(
@@ -87,7 +74,7 @@ function pendingTicket(
       options.importedAt ?? daysAgo(1),
     ),
   );
-  ticket.markReactionAsDisplayed('PENDING');
+  ticket.markReactionAsDisplayed('IMPORTED');
   return ticket;
 }
 
@@ -102,26 +89,17 @@ async function setup(
       new TicketFile('application/pdf', null, Buffer.from('pdf')),
     );
   }
-  const discord = new RecordingStrategy();
-  const notifier = new TicketNotifierService(
-    new MessagingGateway([discord]),
-    fakeUsers([alice]),
-  );
-  const reactions = new TicketReactionService(stored.repository, notifier);
   const pennylaneFake = fakePennylane(pennylaneOptions);
   const service = new MatchTicketsService(
     stored.repository,
     pennylaneFake.invoices,
     pennylaneFake.transactions,
-    notifier,
-    reactions,
   );
   return {
     match: () => service.matchCompany('c1'),
     status: (id: string) => stored.stored(id)!.status,
     stored,
     pennylaneFake,
-    discord,
   };
 }
 
@@ -138,7 +116,7 @@ describe('MatchTicketsService', () => {
 
   describe('already matched in Pennylane', () => {
     it('records it MATCHED, without matching again', async () => {
-      const { match, stored, pennylaneFake, discord } = await setup(
+      const { match, stored, pennylaneFake } = await setup(
         [pendingTicket('t1')],
         { reconciledElsewhere: [20], transactions: [debit()] },
       );
@@ -150,13 +128,12 @@ describe('MatchTicketsService', () => {
       });
       expect(pennylaneFake.matches).toEqual([]);
       expect(pennylaneFake.listedRanges).toEqual([]);
-      expect(discord.reactions.map((r) => r.emoji)).toEqual(['✅']);
     });
   });
 
   describe('out of scope', () => {
-    it('goes MANUAL when the invoice is no longer in Pennylane, and tells why', async () => {
-      const { match, stored, discord } = await setup([pendingTicket('t1')], {
+    it('goes MANUAL when the invoice is no longer in Pennylane', async () => {
+      const { match, stored } = await setup([pendingTicket('t1')], {
         deletedInvoices: [20],
       });
 
@@ -166,15 +143,6 @@ describe('MatchTicketsService', () => {
         status: 'MANUAL',
         issue: 'invoice_not_in_pennylane',
       });
-      // a reply to the user's message: why, and not to send it again
-      expect(discord.sent).toEqual([
-        expect.objectContaining({
-          replyToMessageId: 'm-t1',
-          text: expect.stringContaining('no longer in Pennylane'),
-        }),
-      ]);
-      expect(discord.sent[0].text).toContain('no need to send it again');
-      expect(discord.reactions.map((r) => r.emoji)).toEqual(['⚠️']);
     });
 
     it('goes MANUAL 10 days after the import of a receipt paid at once, not before', async () => {
@@ -219,7 +187,7 @@ describe('MatchTicketsService', () => {
 
   describe('awaiting a match', () => {
     it('matches the single transaction of the same day and amount', async () => {
-      const { match, stored, pennylaneFake, discord } = await setup(
+      const { match, stored, pennylaneFake } = await setup(
         [pendingTicket('t1')],
         { transactions: [debit()] },
       );
@@ -232,7 +200,6 @@ describe('MatchTicketsService', () => {
       expect(stored.stored('t1')!.state).toMatchObject({
         status: 'MATCHED',
       });
-      expect(discord.reactions.map((r) => r.emoji)).toEqual(['✅']);
     });
 
     it.each([
@@ -467,31 +434,6 @@ describe('MatchTicketsService', () => {
 
     // free again once done
     await expect(match()).resolves.toBeUndefined();
-  });
-
-  it('goes on with the next tickets when a reaction cannot be shown', async () => {
-    const { match, status, stored, discord } = await setup(
-      [
-        pendingTicket('t1'),
-        pendingTicket('t2', { invoiceId: 21, totalCents: 350 }),
-      ],
-      {
-        transactions: [
-          debit(),
-          debit({ id: 501, amountCents: -350, outstandingCents: 350 }),
-        ],
-      },
-    );
-    discord.react = async () => {
-      throw new Error('Discord down');
-    };
-
-    await match();
-
-    expect(status('t1')).toBe('MATCHED');
-    expect(status('t2')).toBe('MATCHED');
-    // still outdated: shown again on the next sync
-    expect(stored.stored('t1')!.isReactionOutdated).toBe(true);
   });
 
   it('keeps the tickets for the next run when Pennylane fails', async () => {

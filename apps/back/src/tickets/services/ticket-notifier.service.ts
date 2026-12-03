@@ -9,9 +9,7 @@ import type { Ticket } from '../models/ticket.js';
 import { ValidationButton } from '../models/validation-button.js';
 import {
   EMOJI_BY_REACTION,
-  formatAnsweredRecap,
   formatOneReceiptPerMessage,
-  formatManualMatching,
   formatProcessingFailure,
   formatUnsupportedFile,
   formatValidationRecap,
@@ -67,22 +65,19 @@ export class TicketNotifierService {
   }
 
   /**
-   * Tells the user, as a reply to their message, the issue of a FAILED
-   * (send it again) or MANUAL (matched by hand) ticket; nothing for another
-   * status. Best-effort, never throws: the reaction still shows it.
+   * Tells the user, as a reply to their message, why their receipt could not
+   * be read (send it again); nothing for another status. Only while they
+   * wait for the recap (decision 023). Best-effort, never throws: the
+   * reaction still shows it.
    */
   async reportIssue(ticket: Ticket): Promise<void> {
     const { state } = ticket;
-    let text: string;
-    if (state.status === 'FAILED') text = formatProcessingFailure(state.issue);
-    else if (state.status === 'MANUAL')
-      text = formatManualMatching(state.issue);
-    else return;
+    if (state.status !== 'FAILED') return;
     try {
       await this.messagingGateway.send({
         channel: ticket.source.channel,
         recipientId: await this.recipientOf(ticket),
-        text,
+        text: formatProcessingFailure(state.issue),
         replyToMessageId: ticket.source.messageId,
       });
     } catch (error) {
@@ -95,14 +90,14 @@ export class TicketNotifierService {
 
   /**
    * Sends the recap as a reply to the user's message, with validate/cancel
-   * buttons. Returns the recap's message id. Throws when it cannot be sent:
+   * buttons. Never rewritten (decision 023). Throws when it cannot be sent:
    * without a recap the ticket could never be answered.
    */
   async requestValidation(
     ticket: Ticket,
     invoiceDetails: InvoiceDetails,
-  ): Promise<string> {
-    const recapMessageId = await this.messagingGateway.send({
+  ): Promise<void> {
+    await this.messagingGateway.send({
       channel: ticket.source.channel,
       recipientId: await this.recipientOf(ticket),
       text: formatValidationRecap(invoiceDetails),
@@ -112,32 +107,6 @@ export class TicketNotifierService {
     this.logger.log('Validation requested', {
       event: TICKET_LOG_EVENTS.validationRequested,
     });
-    return recapMessageId;
-  }
-
-  /**
-   * Rewrites the recap with what became of the ticket, without its buttons.
-   * Does nothing while the ticket still awaits an answer, or without a
-   * recorded recap. Best-effort, never throws: the ticket is saved already,
-   * a recap left with its buttons only leads to ignored clicks.
-   */
-  async showAnswer(ticket: Ticket): Promise<void> {
-    const text = formatAnsweredRecap(ticket.state);
-    const { recapMessageId } = ticket;
-    if (!text || !recapMessageId) return;
-    try {
-      await this.messagingGateway.edit({
-        channel: ticket.source.channel,
-        recipientId: await this.recipientOf(ticket),
-        messageId: recapMessageId,
-        text,
-      });
-    } catch (error) {
-      this.logger.warn('Recap not updated', {
-        event: TICKET_LOG_EVENTS.recapUpdateFailed,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
   }
 
   /**

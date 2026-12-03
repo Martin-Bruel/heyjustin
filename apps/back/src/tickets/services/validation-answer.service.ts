@@ -5,15 +5,13 @@ import type { Ticket } from '../models/ticket.js';
 import { TicketRepository } from '../repositories/ticket.repository.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 import { ImportTicketService } from './import-ticket.service.js';
-import { MatchTicketsService } from './match-tickets.service.js';
 import type { ValidationAnswer } from '../models/validation-button.js';
-import { TicketNotifierService } from './ticket-notifier.service.js';
 import { TicketReactionService } from './ticket-reaction.service.js';
 
 /**
- * The user's answer to a recap: *Cancel* → CANCELLED, *Validate* → IMPORTING
- * then the Pennylane import. The recap is rewritten with the outcome, without
- * its buttons.
+ * The user's answer to a recap: *Cancel* → CANCELLED 🚫, *Validate* →
+ * IMPORTING then the Pennylane import, 📥 or ❌. The recap is never rewritten
+ * (decision 023): its buttons stay, a later click is ignored.
  *
  * One answer per ticket: the status change is saved only if the ticket still
  * awaits validation in the database, so a double click (or Validate then
@@ -26,8 +24,6 @@ export class ValidationAnswerService {
   constructor(
     private readonly ticketRepository: TicketRepository,
     private readonly importTicketService: ImportTicketService,
-    private readonly matchTicketsService: MatchTicketsService,
-    private readonly ticketNotifierService: TicketNotifierService,
     private readonly ticketReactionService: TicketReactionService,
   ) {}
 
@@ -59,19 +55,12 @@ export class ValidationAnswerService {
       return this.logIgnoredClick('already_answered', statusBefore);
     }
 
-    await this.ticketNotifierService.showAnswer(ticket);
-
     if (ticket.isImporting()) {
-      try {
-        await this.importTicketService.import(ticket);
-      } finally {
-        // even if the import threw: the recap must not stay "Importing…"
-        await this.ticketNotifierService.showAnswer(ticket);
-      }
-      // the payment may be in the bank already: ✅ at once (never throws)
-      await this.matchTicketsService.matchCompany(ticket.companyId);
+      // syncs its own reaction (📥 or ❌); the bank matching is left to the
+      // job (decision 023)
+      await this.importTicketService.import(ticket);
     } else {
-      // 🚫; the import syncs its own reaction (🕓 or ❌)
+      // 🚫
       await this.ticketReactionService.syncReaction(ticket);
     }
   }

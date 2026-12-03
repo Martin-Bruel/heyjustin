@@ -7,7 +7,6 @@ import {
 import type {
   IncomingAttachment,
   IncomingMessage,
-  MessageEdit,
   OutgoingMessage,
   ProcessingTarget,
   ReactionUpdate,
@@ -38,20 +37,6 @@ export class DiscordStrategy extends ChannelStrategy {
         buttonId: click.customId,
       }),
     );
-  }
-
-  async edit({
-    recipientId,
-    messageId,
-    text,
-    buttons,
-  }: Omit<MessageEdit, 'channel'>): Promise<void> {
-    await this.discordClient.editDirectMessage({
-      userId: recipientId,
-      messageId,
-      content: text,
-      buttons,
-    });
   }
 
   async showProcessing(

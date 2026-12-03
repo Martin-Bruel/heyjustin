@@ -42,8 +42,6 @@ export type TicketProps = {
   state: TicketState;
   /** Reaction currently shown on the channel, which may lag behind the status. */
   displayedReaction: Reaction | null;
-  /** Our recap message on the channel, once sent: rewritten with the outcome. */
-  recapMessageId: string | null;
   createdAt: Date;
 };
 
@@ -70,7 +68,6 @@ export class Ticket {
   readonly createdAt: Date;
   private _state: TicketState;
   private _displayedReaction: Reaction | null;
-  private _recapMessageId: string | null;
 
   private constructor(props: TicketProps) {
     this.id = props.id;
@@ -81,7 +78,6 @@ export class Ticket {
     this.createdAt = props.createdAt;
     this._state = props.state;
     this._displayedReaction = props.displayedReaction;
-    this._recapMessageId = props.recapMessageId;
   }
 
   /** A new ticket for a document just received on a messaging channel. */
@@ -97,7 +93,6 @@ export class Ticket {
       caption: props.caption ?? null,
       state: { status: 'RECEIVED' },
       displayedReaction: null,
-      recapMessageId: null,
       createdAt: new Date(),
     });
   }
@@ -219,17 +214,6 @@ export class Ticket {
       // keep the invoice details, if the failure happened after the reading
       invoiceDetails: state.status === 'RECEIVED' ? null : state.invoiceDetails,
     };
-  }
-
-  // --- Recap on the channel ---
-
-  get recapMessageId(): string | null {
-    return this._recapMessageId;
-  }
-
-  /** Records the recap message sent for this ticket, once sent. */
-  recordRecapMessage(messageId: string) {
-    this._recapMessageId = messageId;
   }
 
   // --- Reaction on the channel ---

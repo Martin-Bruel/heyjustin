@@ -108,7 +108,7 @@ describe('ImportTicketService', () => {
   });
 
   describe('when every Pennylane call succeeds', () => {
-    it('imports the invoice of a known supplier, then saves PENDING_MATCH and shows 🕓', async () => {
+    it('imports the invoice of a known supplier, then saves PENDING_MATCH and shows 📥', async () => {
       const { service, ticket, pennylane, discord, stored } = await setup();
 
       await service.import(ticket);
@@ -132,7 +132,7 @@ describe('ImportTicketService', () => {
         status: 'PENDING_MATCH',
         pennylaneInfo: { supplierId: 7, invoiceId: 20 },
       });
-      expect(discord.reactions.map((r) => r.emoji)).toEqual(['🕓']);
+      expect(discord.reactions.map((r) => r.emoji)).toEqual(['📥']);
     });
 
     it('creates a new supplier first, with the identifiers read', async () => {

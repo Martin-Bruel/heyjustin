@@ -4,22 +4,6 @@ Settle these before building on them; turn a settled point into a decision recor
 
 ## To decide
 
-- **How the user follows a ticket: reactions, replies, edits, or a mix?**
-  Today: no reaction until the import, the recap edited with the outcome,
-  then 🕓 → ✅ / ⚠️ on the user's message; a failed reading is told by a
-  reply with its issue, plus ❌, and so is MANUAL (⚠️, 10 days after the
-  due date or the import: on WhatsApp, outside the free 24 h window). To check against WhatsApp: a reply within
-  24 h of the user's message is free, anything later (the bank match comes
-  days later) needs a paid template, a reaction included (to verify); a sent
-  message cannot be edited. Options: keep reactions on Discord only; replies
-  during the flow, nothing per ticket afterwards (a periodic summary?).
-  Found 2026-12-02 (to confirm on a test number): the Cloud API has no edit
-  or delete endpoint, and reply buttons are reported to stay tappable after
-  a tap (Meta's docs say nothing either way). The WhatsApp strategy would
-  then answer `edit` with a reply to the recap (free: the click opens a
-  24 h window), drop clicks already received (same `wamid`, Meta retries
-  webhooks), and a second click needs a reply ("already answered") instead
-  of today's silent ignore.
 - **Does `MANUAL` count as a success?** The invoice is in Pennylane, only the
   bank matching is manual. Needed for statistics.
 - **Duplicates:** postponed. Detection criterion to choose (same company,

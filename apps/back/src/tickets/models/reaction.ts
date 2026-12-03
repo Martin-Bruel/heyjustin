@@ -1,8 +1,7 @@
 import type { TicketStatus } from './ticket-state.js';
 
 /** Reaction put on the user's message to show the ticket progress. */
-export type Reaction =
-  'PENDING' | 'MATCHED' | 'MANUAL' | 'FAILED' | 'DUPLICATE' | 'CANCELLED';
+export type Reaction = 'IMPORTED' | 'FAILED' | 'DUPLICATE' | 'CANCELLED';
 
 /**
  * Reaction to display for each status, `null` meaning no reaction.
@@ -14,9 +13,11 @@ const REACTION_BY_STATUS = {
   RECEIVED: null,
   AWAITING_VALIDATION: null,
   IMPORTING: null,
-  PENDING_MATCH: 'PENDING', // in Pennylane, waiting for the bank transaction
-  MATCHED: 'MATCHED',
-  MANUAL: 'MANUAL',
+  // in Pennylane: the bank matching is never shown by a reaction, it comes
+  // days later, outside the channel's free window (decision 023)
+  PENDING_MATCH: 'IMPORTED',
+  MATCHED: 'IMPORTED',
+  MANUAL: 'IMPORTED',
   FAILED: 'FAILED',
   CANCELLED: 'CANCELLED',
   DUPLICATE: 'DUPLICATE',

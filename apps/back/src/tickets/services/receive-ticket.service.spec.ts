@@ -151,8 +151,6 @@ describe('ReceiveTicketService', () => {
       });
       // saved before: a click on the recap must find the ticket awaiting it
       expect(storedStatusAtSend).toEqual(['AWAITING_VALIDATION']);
-      // then the recap's id, to rewrite it with the outcome
-      expect(tickets.stored(ticket!.id)!.recapMessageId).toBe('sent-1');
       expect(discord.sent).toHaveLength(1);
       expect(discord.sent[0]).toMatchObject({
         recipientId: 'discord-alice',
@@ -248,9 +246,9 @@ describe('ReceiveTicketService', () => {
     });
   });
 
-  it('saves only the recap id after the recap: a click may have answered it already', async () => {
+  it('saves nothing after the recap: a click may have answered it already', async () => {
     const { service, tickets, discord } = setup();
-    // a click on the recap, answered before the recap id is saved
+    // a click on the recap, answered as soon as it is sent
     discord.send = async () => {
       const [row] = tickets.rows.values();
       row.status = 'CANCELLED';
@@ -259,9 +257,7 @@ describe('ReceiveTicketService', () => {
 
     const ticket = await service.receive(alice, document);
 
-    const stored = tickets.rows.get(ticket!.id)!;
-    expect(stored.status).toBe('CANCELLED');
-    expect(stored.recapMessageId).toBe('recap-1');
+    expect(tickets.rows.get(ticket!.id)!.status).toBe('CANCELLED');
   });
 
   describe('the processing indicator', () => {

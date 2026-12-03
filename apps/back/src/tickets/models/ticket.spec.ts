@@ -201,14 +201,14 @@ describe('Ticket reaction', () => {
     ticket.recordInvoiceDetails(invoiceDetails);
     ticket.startImport();
     ticket.recordPennylaneImport(pennylaneInfo);
-    expect(ticket.expectedReaction).toBe('PENDING');
+    expect(ticket.expectedReaction).toBe('IMPORTED');
     expect(ticket.isReactionOutdated).toBe(true);
 
-    ticket.markReactionAsDisplayed('PENDING');
+    ticket.markReactionAsDisplayed('IMPORTED');
     expect(ticket.isReactionOutdated).toBe(false);
 
+    // the bank matching never changes the reaction (decision 023)
     ticket.matchTransaction();
-    expect(ticket.expectedReaction).toBe('MATCHED');
-    expect(ticket.isReactionOutdated).toBe(true);
+    expect(ticket.isReactionOutdated).toBe(false);
   });
 });

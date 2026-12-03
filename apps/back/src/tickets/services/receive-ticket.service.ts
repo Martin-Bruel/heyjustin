@@ -113,9 +113,8 @@ export class ReceiveTicketService {
     await this.ticketRepository.save(ticket);
     const { state } = ticket;
     if (state.status === 'AWAITING_VALIDATION') {
-      let recapMessageId: string | null = null;
       try {
-        recapMessageId = await this.ticketNotifierService.requestValidation(
+        await this.ticketNotifierService.requestValidation(
           ticket,
           state.invoiceDetails,
         );
@@ -124,13 +123,6 @@ export class ReceiveTicketService {
           event: TICKET_LOG_EVENTS.recapNotSent,
           error: error instanceof Error ? error.message : String(error),
         });
-      }
-      if (recapMessageId) {
-        // saved as soon as known, alone: a click on the recap may have
-        // changed the status already. Any flow can then rewrite the recap
-        ticket.recordRecapMessage(recapMessageId);
-        await this.ticketRepository.saveRecapMessageId(ticket);
-      } else {
         // without a recap the ticket could never be answered
         ticket.fail(RECAP_NOT_SENT);
         await this.ticketRepository.save(ticket);

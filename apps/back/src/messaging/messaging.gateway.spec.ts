@@ -9,7 +9,6 @@ import {
 import type {
   ButtonClick,
   IncomingMessage,
-  MessageEdit,
   OutgoingMessage,
   ProcessingTarget,
   ReactionUpdate,
@@ -19,7 +18,6 @@ import { MessagingGateway } from './messaging.gateway.js';
 class RecordingStrategy extends ChannelStrategy {
   readonly sent: Omit<OutgoingMessage, 'channel'>[] = [];
   readonly reactions: Omit<ReactionUpdate, 'channel'>[] = [];
-  readonly edits: Omit<MessageEdit, 'channel'>[] = [];
   readonly processing: Omit<ProcessingTarget, 'channel'>[] = [];
   handler: MessageHandler | null = null;
   clickHandler: ClickHandler | null = null;
@@ -39,9 +37,6 @@ class RecordingStrategy extends ChannelStrategy {
   }
   listenToClicks(handler: ClickHandler) {
     this.clickHandler = handler;
-  }
-  async edit(edit: Omit<MessageEdit, 'channel'>) {
-    this.edits.push(edit);
   }
   async showProcessing(target: Omit<ProcessingTarget, 'channel'>) {
     this.processing.push(target);
@@ -173,22 +168,6 @@ describe('MessagingGateway', () => {
     );
 
     expect(discord.processing).toEqual([{ recipientId: 'r', messageId: 'm1' }]);
-  });
-
-  it('routes message edits to the channel', async () => {
-    const discord = new RecordingStrategy('DISCORD');
-    const gateway = new MessagingGateway([discord]);
-
-    await gateway.edit({
-      channel: 'DISCORD',
-      recipientId: 'r',
-      messageId: 'm1',
-      text: 'done',
-    });
-
-    expect(discord.edits).toEqual([
-      { recipientId: 'r', messageId: 'm1', text: 'done' },
-    ]);
   });
 
   it('catches handler errors so one message cannot break the channel', async () => {

@@ -33,14 +33,14 @@ describe('TicketNotifierService', () => {
       externalId: 'discord-alice',
     });
 
-    await notifier.showReaction(ticket, 'MATCHED');
+    await notifier.showReaction(ticket, 'IMPORTED');
 
     expect(reactions).toEqual([
       {
         channel: 'DISCORD',
         recipientId: 'discord-alice',
         messageId: 'm1',
-        emoji: '✅',
+        emoji: '📥',
       },
     ]);
   });
@@ -53,7 +53,7 @@ describe('TicketNotifierService', () => {
       externalId: '33612345678',
     });
 
-    await expect(notifier.showReaction(ticket, 'MATCHED')).rejects.toThrow(
+    await expect(notifier.showReaction(ticket, 'IMPORTED')).rejects.toThrow(
       TicketRecipientUnavailableError,
     );
     expect(reactions).toEqual([]);
@@ -62,7 +62,7 @@ describe('TicketNotifierService', () => {
   it('refuses when the user no longer exists', async () => {
     const { notifier } = notifierFor(null);
 
-    await expect(notifier.showReaction(ticket, 'MATCHED')).rejects.toThrow(
+    await expect(notifier.showReaction(ticket, 'IMPORTED')).rejects.toThrow(
       /user not found/,
     );
   });

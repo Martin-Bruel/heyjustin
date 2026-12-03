@@ -1,6 +1,6 @@
 # 005: A generic messaging module with one strategy per app
 
-Date: 2026-11-20 · Status: accepted
+Date: 2026-11-20 · Status: accepted · Message edits and `recapMessageId` removed by [023](023-conversation-without-follow-up.md)
 
 ## Context
 

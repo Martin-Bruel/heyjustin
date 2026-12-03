@@ -3,7 +3,6 @@ import type {
   ButtonClick,
   IncomingAttachment,
   IncomingMessage,
-  MessageEdit,
   OutgoingMessage,
   ProcessingTarget,
   ReactionUpdate,
@@ -29,10 +28,8 @@ export abstract class ChannelStrategy {
    */
   abstract listenToClicks(handler: ClickHandler): void;
 
-  /** Returns the id of the sent message on the app, to edit it later. */
+  /** Returns the id of the sent message on the app. */
   abstract send(message: Omit<OutgoingMessage, 'channel'>): Promise<string>;
-
-  abstract edit(edit: Omit<MessageEdit, 'channel'>): Promise<void>;
 
   /**
    * Shows the user that their message is being processed, the app's own way

@@ -53,14 +53,12 @@ describe('ticket row mapper', () => {
     ticket.startImport();
     ticket.recordPennylaneImport(pennylaneInfo);
     ticket.matchTransaction();
-    ticket.markReactionAsDisplayed('MATCHED');
-    ticket.recordRecapMessage('recap-1');
+    ticket.markReactionAsDisplayed('IMPORTED');
 
     const restored = toTicket(asRow(ticket));
 
     expect(restored.state).toEqual(ticket.state);
-    expect(restored.displayedReaction).toBe('MATCHED');
-    expect(restored.recapMessageId).toBe('recap-1');
+    expect(restored.displayedReaction).toBe('IMPORTED');
     expect(restored.caption).toBe('lunch');
   });
 

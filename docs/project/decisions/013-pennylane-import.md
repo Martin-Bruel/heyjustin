@@ -1,6 +1,6 @@
 # 013: The validated receipt is imported through an IMPORTING status
 
-Date: 2026-11-26 · Status: accepted · Idempotent import superseded by [020](020-import-runs-once.md) · `deadline` = the due date since [022](022-bank-matching-window-and-supplier-label.md)
+Date: 2026-11-26 · Status: accepted · Idempotent import superseded by [020](020-import-runs-once.md) · Recap rewrite superseded by [023](023-conversation-without-follow-up.md) · `deadline` = the due date since [022](022-bank-matching-window-and-supplier-label.md)
 
 Adds a status to the lifecycle of [001](001-ticket-state-machine.md); the
 mechanism of 001 is unchanged.

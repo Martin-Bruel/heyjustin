@@ -14,7 +14,6 @@ import { fakePennylane } from '../../../test/fakes/pennylane.fake.js';
 import { inMemoryTickets } from '../../../test/fakes/tickets.fake.js';
 import { fakeUsers } from '../../../test/fakes/users.fake.js';
 import { ImportTicketService } from './import-ticket.service.js';
-import { MatchTicketsService } from './match-tickets.service.js';
 import { TicketNotifierService } from './ticket-notifier.service.js';
 import { TicketReactionService } from './ticket-reaction.service.js';
 import { ValidationAnswerService } from './validation-answer.service.js';
@@ -56,8 +55,6 @@ const invoiceDetailsWith = (
     currency: 'EUR',
   });
 
-const RECAP = 'recap-1';
-
 async function setup(
   invoiceDetails = invoiceDetailsWith(),
   pennylaneOptions: Parameters<typeof fakePennylane>[0] = {},
@@ -79,14 +76,6 @@ async function setup(
   const service = new ValidationAnswerService(
     tickets.repository,
     importTicket,
-    new MatchTicketsService(
-      tickets.repository,
-      pennylaneFake.invoices,
-      pennylaneFake.transactions,
-      notifier,
-      reactions,
-    ),
-    notifier,
     reactions,
   );
 
@@ -98,7 +87,6 @@ async function setup(
     source: new SourceMessage('DISCORD', 'm1'),
   });
   ticket.recordInvoiceDetails(invoiceDetails);
-  ticket.recordRecapMessage(RECAP);
   await tickets.repository.add(
     ticket,
     new TicketFile('application/pdf', 'r.pdf', Buffer.from('pdf')),
@@ -143,14 +131,10 @@ describe('ValidationAnswerService', () => {
         externalReference: 't1',
       },
     ]);
-    // the recap loses its buttons at once, then shows the outcome
-    expect(discord.edits.map((e) => e.messageId)).toEqual([RECAP, RECAP]);
-    expect(discord.edits[0].text).toContain('⏳ Importing into Pennylane…');
-    expect(discord.edits[1].text).toContain('📥 Imported into Pennylane.');
-    expect(discord.edits[1].text).toContain('Supplier: easyJet');
-    expect(discord.edits.every((e) => !e.buttons?.length)).toBe(true);
-    // 🕓 once in Pennylane, until the bank transaction
-    expect(discord.reactions.map((r) => r.emoji)).toEqual(['🕓']);
+    // 📥 once in Pennylane, and nothing else: no message, the recap is not
+    // rewritten (decision 023)
+    expect(discord.reactions.map((r) => r.emoji)).toEqual(['📥']);
+    expect(discord.sent).toEqual([]);
   });
 
   it('creates a new supplier with the identifiers read', async () => {
@@ -196,8 +180,8 @@ describe('ValidationAnswerService', () => {
     error.mockRestore();
   });
 
-  it('matches at once a payment already in the bank', async () => {
-    const { service, stored, pennylaneFake, discord } = await setup(
+  it('leaves the bank matching to the job, even with the payment in the bank', async () => {
+    const { service, stored, pennylaneFake } = await setup(
       invoiceDetailsWith(),
       {
         transactions: [
@@ -215,13 +199,8 @@ describe('ValidationAnswerService', () => {
 
     await service.answer(alice, 'validate', 't1');
 
-    expect(stored().state).toMatchObject({
-      status: 'MATCHED',
-    });
-    expect(pennylaneFake.matches).toEqual([
-      { invoiceId: 20, transactionId: 500 },
-    ]);
-    expect(discord.reactions.map((r) => r.emoji)).toEqual(['🕓', '✅']);
+    expect(stored().status).toBe('PENDING_MATCH');
+    expect(pennylaneFake.matches).toEqual([]);
   });
 
   it('cancels without importing', async () => {
@@ -231,9 +210,8 @@ describe('ValidationAnswerService', () => {
 
     expect(stored().status).toBe('CANCELLED');
     expect(pennylaneFake.uploads()).toBe(0);
-    expect(discord.edits).toHaveLength(1);
-    expect(discord.edits[0].text).toContain('🚫 Cancelled.');
     expect(discord.reactions.map((r) => r.emoji)).toEqual(['🚫']);
+    expect(discord.sent).toEqual([]);
   });
 
   it('imports once on a double click', async () => {
@@ -260,7 +238,9 @@ describe('ValidationAnswerService', () => {
 
     expect(stored().status).toBe('CANCELLED');
     expect(pennylaneFake.uploads()).toBe(0);
-    expect(discord.edits).toHaveLength(1);
+    // the later click is ignored silently: only the 🚫 of the first
+    expect(discord.reactions.map((r) => r.emoji)).toEqual(['🚫']);
+    expect(discord.sent).toEqual([]);
   });
 
   it('fails the ticket when Pennylane is down, keeping the supplier created', async () => {
@@ -276,10 +256,9 @@ describe('ValidationAnswerService', () => {
       issue: 'Pennylane unavailable',
     });
     expect(pennylaneFake.created).toHaveLength(1);
-    expect(discord.edits.at(-1)?.text).toContain(
-      '❌ Not imported: Pennylane unavailable. Please send the receipt again.',
-    );
+    // ❌ only, no message (decision 023)
     expect(discord.reactions.map((r) => r.emoji)).toEqual(['❌']);
+    expect(discord.sent).toEqual([]);
   });
 
   it('fails when Pennylane rejects the import (e.g. imported already)', async () => {

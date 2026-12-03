@@ -45,16 +45,6 @@ export type ButtonClick = {
   buttonId: string;
 };
 
-/** Replaces the text and the buttons of one of our messages. */
-export type MessageEdit = {
-  channel: Channel;
-  recipientId: string;
-  messageId: string;
-  text: string;
-  /** The buttons kept; none removes them all. */
-  buttons?: MessageButton[];
-};
-
 /** The user's message we are processing, to show it on their app. */
 export type ProcessingTarget = {
   channel: Channel;

@@ -45,10 +45,6 @@ export function inMemoryTickets() {
     save: async (ticket: Ticket) => {
       rows.set(ticket.id, rowOf(ticket));
     },
-    saveRecapMessageId: async (ticket: Ticket) => {
-      const row = rows.get(ticket.id);
-      if (row) row.recapMessageId = ticket.recapMessageId;
-    },
     saveIfStatus: async (ticket: Ticket, expected: Ticket['status']) => {
       if (rows.get(ticket.id)?.status !== expected) return false;
       rows.set(ticket.id, rowOf(ticket));

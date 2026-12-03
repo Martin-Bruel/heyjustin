@@ -51,9 +51,7 @@ enum TicketStatus {
 }
 
 enum Reaction {
-  PENDING // 🕓
-  MATCHED // ✅
-  MANUAL // ⚠️
+  IMPORTED // 📥
   FAILED // ❌
   DUPLICATE // 🔁
   CANCELLED
@@ -70,7 +68,6 @@ model Ticket {
   sourceMessageId   String // message id on the channel (wamid on WhatsApp): idempotency + reaction target
   caption           String? // message sent with the document
   displayedReaction Reaction?
-  recapMessageId    String? // our recap message on the channel, rewritten with the outcome
 
   // Mistral extraction
   // the supplier the invoice goes to: Pennylane's when the company has it, else as read on the receipt

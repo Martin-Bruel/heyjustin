@@ -11,8 +11,6 @@ import { TicketRepository } from '../repositories/ticket.repository.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 import type { ManualMatchingIssue } from '../models/ticket-state.js';
 import { labelNamesSupplier } from '../utils/bank-label.util.js';
-import { TicketNotifierService } from './ticket-notifier.service.js';
-import { TicketReactionService } from './ticket-reaction.service.js';
 
 /** The pending tickets of a company, by what to do with them. */
 interface SortedTickets {
@@ -44,8 +42,6 @@ export class MatchTicketsService {
     private readonly ticketRepository: TicketRepository,
     private readonly pennylaneInvoicesService: PennylaneInvoicesService,
     private readonly pennylaneTransactionsService: PennylaneTransactionsService,
-    private readonly ticketNotifierService: TicketNotifierService,
-    private readonly ticketReactionService: TicketReactionService,
   ) {}
 
   /**
@@ -103,7 +99,6 @@ export class MatchTicketsService {
     for (const ticket of tickets) {
       ticket.matchTransaction();
       await this.ticketRepository.save(ticket);
-      await this.ticketReactionService.syncReaction(ticket);
     }
   }
 
@@ -117,8 +112,6 @@ export class MatchTicketsService {
     for (const { ticket, issue } of tickets) {
       ticket.requireManualMatching(issue);
       await this.ticketRepository.save(ticket);
-      await this.ticketNotifierService.reportIssue(ticket);
-      await this.ticketReactionService.syncReaction(ticket);
     }
   }
 
@@ -249,7 +242,6 @@ export class MatchTicketsService {
         transactionId: transaction.id,
         namesSupplier,
       });
-      await this.ticketReactionService.syncReaction(ticket);
     }
 
     // why tickets wait, to see what a better rule would gain

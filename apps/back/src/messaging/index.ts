@@ -16,7 +16,6 @@ export type {
   IncomingAttachment,
   IncomingMessage,
   MessageButton,
-  MessageEdit,
   OutgoingMessage,
   ProcessingTarget,
   ReactionUpdate,
