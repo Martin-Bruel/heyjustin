@@ -98,8 +98,8 @@ To validate with users before building.
   rate could be derived from the VAT and the total (12.00 € of which 2.00 €
   VAT is 20 %), against the "never compute" rule, or the invoice imported
   incomplete for the accountant.
-- **More reliable bank matching** (see also [backlog.md](backlog.md),
-  invoices paid later): the same day and amount (decision 016) is
+- **More reliable bank matching** (see also the GitHub issue on invoices
+  paid later): the same day and amount (decision 016) is
   weak. Leads: the bank label often names the merchant ("CB EASYJET 20/11"),
   to compare with the supplier name (a small text model is cheap);
   transaction enrichment APIs (Plaid Enrich, Ntropy, Bud…) turn a label into

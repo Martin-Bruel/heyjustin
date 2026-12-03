@@ -12,7 +12,7 @@ Pennylane. Backend: NestJS in `apps/back`, Prisma + PostgreSQL (`docker-compose.
   reopen one silently: propose a new record that supersedes it.
 - Undecided points: [docs/project/open-questions.md](docs/project/open-questions.md).
   Ask before building on one.
-- Next to build, as observed in use: [docs/project/backlog.md](docs/project/backlog.md).
+- Next to build: the GitHub issues of the repository (`gh issue list`).
 
 ## Working agreement
 
