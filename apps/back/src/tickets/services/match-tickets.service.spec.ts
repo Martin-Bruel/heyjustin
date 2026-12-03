@@ -10,12 +10,10 @@ import { PennylaneInfo } from '../models/pennylane-info.js';
 import { SourceMessage } from '../models/source-message.js';
 import { Ticket } from '../models/ticket.js';
 import { TicketFile } from '../models/ticket-file.js';
-import {
-  fakePennylane,
-  fakeUsers,
-  inMemoryTickets,
-  RecordingStrategy,
-} from '../testing/ticket-fakes.js';
+import { RecordingStrategy } from '../../../test/fakes/messaging.fake.js';
+import { fakePennylane } from '../../../test/fakes/pennylane.fake.js';
+import { inMemoryTickets } from '../../../test/fakes/tickets.fake.js';
+import { fakeUsers } from '../../../test/fakes/users.fake.js';
 import { MatchTicketsService } from './match-tickets.service.js';
 import { TicketNotifierService } from './ticket-notifier.service.js';
 import { TicketReactionService } from './ticket-reaction.service.js';

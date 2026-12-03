@@ -9,11 +9,9 @@ import type { User } from '../../users/index.js';
 import { InvoiceDetails } from '../models/invoice-details.js';
 import { SourceMessage } from '../models/source-message.js';
 import { TicketFile } from '../models/ticket-file.js';
-import {
-  fakeUsers,
-  inMemoryTickets,
-  RecordingStrategy,
-} from '../testing/ticket-fakes.js';
+import { RecordingStrategy } from '../../../test/fakes/messaging.fake.js';
+import { inMemoryTickets } from '../../../test/fakes/tickets.fake.js';
+import { fakeUsers } from '../../../test/fakes/users.fake.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 import {
   ReceiveTicketService,

@@ -1,0 +1,12 @@
+/** The users database, faked by a fixed list of users. */
+import type { Channel } from '../../src/messaging/index.js';
+import type { User, UserRepository } from '../../src/users/index.js';
+
+export function fakeUsers(users: User[]): UserRepository {
+  return {
+    findById: async (id: string) => users.find((u) => u.id === id) ?? null,
+    findByIdentity: async (channel: Channel, externalId: string) =>
+      users.find((u) => u.channel === channel && u.externalId === externalId) ??
+      null,
+  } as unknown as UserRepository;
+}

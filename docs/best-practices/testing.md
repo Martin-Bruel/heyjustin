@@ -31,6 +31,16 @@ return repository as unknown as TicketRepository;
 
 `satisfies` makes the fake fail to compile when a method is added to the real class.
 
+## Where shared fakes live
+
+A fake used by several specs goes in `test/fakes/`, one file per faked
+module, named after it: `test/fakes/pennylane.fake.ts`,
+`test/fakes/messaging.fake.ts`, `test/fakes/tickets.fake.ts` (its database).
+Outside `src/`, so never built, as Nest keeps its own helpers in
+`packages/core/test/utils/`; not a `testing/` folder, a name Nest gives to
+published test entry points (`@nestjs/testing`). A fake used by one spec stays
+in that spec.
+
 ## What to test
 
 - Entities: each transition, forbidden transitions, final statuses.
