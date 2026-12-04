@@ -2,7 +2,8 @@ import type {
   NewPennylaneSupplier,
   PennylaneSupplier,
 } from '../models/pennylane-supplier.js';
-import { Injectable, Logger } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
+import { Injectable } from '@nestjs/common';
 import { PENNYLANE_LOG_EVENTS } from '../pennylane-log-events.js';
 import { PennylaneClient } from '../pennylane.client.js';
 import type { PennylaneSupplierBody } from '../models/pennylane-api.types.js';

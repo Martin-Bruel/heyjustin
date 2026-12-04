@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
 import type { CompaniesConfig } from '../companies.config.js';
 import type { CompanyRepository } from '../repositories/company.repository.js';
 import {

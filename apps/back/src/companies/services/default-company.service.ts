@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { COMPANIES_LOG_EVENTS } from '../companies-log-events.js';
 import { type CompaniesConfig, companiesConfig } from '../companies.config.js';
 import { CompanyRepository } from '../repositories/company.repository.js';

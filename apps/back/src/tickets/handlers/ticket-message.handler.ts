@@ -1,4 +1,5 @@
-import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   type IncomingMessage,
   MessagingGateway,

@@ -1,7 +1,7 @@
+import { Logger } from '../../logging/index.js';
 import {
   Inject,
   Injectable,
-  Logger,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
@@ -12,37 +12,19 @@ import {
   Client,
   Events,
   GatewayIntentBits,
+  HTTPError,
   Partials,
+  type DMChannel,
   type Message,
 } from 'discord.js';
 import { MESSAGING_LOG_EVENTS } from '../messaging-log-events.js';
 import { type DiscordConfig, discordConfig } from './discord.config.js';
-
-export type DiscordAttachment = {
-  url: string;
-  contentType: string | null;
-  name: string;
-};
-
-export type DiscordDirectMessage = {
-  messageId: string;
-  authorId: string;
-  content: string;
-  attachments: DiscordAttachment[];
-};
-
-export type DiscordButtonClick = {
-  userId: string;
-  /** the bot's message carrying the button */
-  messageId: string;
-  customId: string;
-};
-
-export type DiscordButton = {
-  id: string;
-  label: string;
-  style: 'primary' | 'secondary' | 'success' | 'danger';
-};
+import { toDiscordError } from './discord.errors.js';
+import type {
+  DiscordButton,
+  DiscordButtonClick,
+  DiscordDirectMessage,
+} from './discord.models.js';
 
 const BUTTON_STYLES: Record<DiscordButton['style'], ButtonStyle> = {
   primary: ButtonStyle.Primary,
@@ -58,6 +40,8 @@ const TYPING_MAX_MS = 120_000;
 
 /**
  * Discord bot connection: thin wrapper over discord.js, used by DiscordStrategy.
+ * Every method throws `toDiscordError` of what it caught: Discord's errors
+ * become the module's (`discord.errors.ts`), any other goes up as is.
  *
  * Discord has no webhook for messages: the bot stays connected to the Gateway
  * (websocket) and receives direct messages as events. DMs do not need the
@@ -134,9 +118,14 @@ export class DiscordClient
    */
   async keepTyping(userId: string, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
-    const user = await this.client.users.fetch(userId);
-    const dmChannel = await user.createDM();
-    await dmChannel.sendTyping();
+    let dmChannel: DMChannel;
+    try {
+      const user = await this.client.users.fetch(userId);
+      dmChannel = await user.createDM();
+      await dmChannel.sendTyping();
+    } catch (error) {
+      throw toDiscordError(error);
+    }
     const refreshTimer = setInterval(() => {
       dmChannel.sendTyping().catch((error: unknown) =>
         this.logger.debug('Discord typing not refreshed', {
@@ -155,11 +144,18 @@ export class DiscordClient
   }
 
   async download(url: string): Promise<Buffer> {
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`Discord download failed: HTTP ${response.status}`);
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new HTTPError(response.status, response.statusText, 'GET', url, {
+          body: undefined,
+          files: undefined,
+        });
+      }
+      return Buffer.from(await response.arrayBuffer());
+    } catch (error) {
+      throw toDiscordError(error);
     }
-    return Buffer.from(await response.arrayBuffer());
   }
 
   /**
@@ -171,17 +167,21 @@ export class DiscordClient
     messageId: string,
     emoji: string | null,
   ): Promise<void> {
-    const message = await this.fetchDirectMessage(userId, messageId);
-    const botId = this.client.user?.id;
-    if (botId) {
-      const ownReactions = message.reactions.cache.filter(
-        (reaction) => reaction.me,
-      );
-      await Promise.all(
-        ownReactions.map((reaction) => reaction.users.remove(botId)),
-      );
+    try {
+      const message = await this.fetchDirectMessage(userId, messageId);
+      const botId = this.client.user?.id;
+      if (botId) {
+        const ownReactions = message.reactions.cache.filter(
+          (reaction) => reaction.me,
+        );
+        await Promise.all(
+          ownReactions.map((reaction) => reaction.users.remove(botId)),
+        );
+      }
+      if (emoji) await message.react(emoji);
+    } catch (error) {
+      throw toDiscordError(error);
     }
-    if (emoji) await message.react(emoji);
   }
 
   async sendDirectMessage(params: {
@@ -190,16 +190,20 @@ export class DiscordClient
     replyToMessageId?: string;
     buttons?: DiscordButton[];
   }): Promise<string> {
-    const user = await this.client.users.fetch(params.userId);
-    const dmChannel = await user.createDM();
-    const message = await dmChannel.send({
-      content: params.content,
-      reply: params.replyToMessageId
-        ? { messageReference: params.replyToMessageId }
-        : undefined,
-      components: params.buttons?.length ? [toButtonRow(params.buttons)] : [],
-    });
-    return message.id;
+    try {
+      const user = await this.client.users.fetch(params.userId);
+      const dmChannel = await user.createDM();
+      const message = await dmChannel.send({
+        content: params.content,
+        reply: params.replyToMessageId
+          ? { messageReference: params.replyToMessageId }
+          : undefined,
+        components: params.buttons?.length ? [toButtonRow(params.buttons)] : [],
+      });
+      return message.id;
+    } catch (error) {
+      throw toDiscordError(error);
+    }
   }
 
   /** The Gateway reconnects by itself: these logs show its state in Grafana. */

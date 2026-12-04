@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger } from '../logging/index.js';
 import { ResilienceTimeoutError } from '@nestjs/resilience';
 import { PennylaneApiError } from './errors/pennylane-api.error.js';
 import { PennylaneClient } from './pennylane.client.js';

@@ -1,5 +1,6 @@
 import {
   ChannelStrategy,
+  MessagingUnavailableError,
   type ClickHandler,
   type OutgoingMessage,
   type ProcessingTarget,
@@ -42,4 +43,9 @@ export class RecordingStrategy extends ChannelStrategy {
   async download() {
     return Buffer.from('');
   }
+}
+
+/** Discord down, as the messaging module reports it: an expected failure. */
+export function discordDown() {
+  return new MessagingUnavailableError('DISCORD');
 }

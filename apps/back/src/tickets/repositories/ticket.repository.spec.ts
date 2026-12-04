@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
 import type { PrismaService } from '../../prisma/index.js';
 import { SourceMessage } from '../models/source-message.js';
 import { Ticket } from '../models/ticket.js';

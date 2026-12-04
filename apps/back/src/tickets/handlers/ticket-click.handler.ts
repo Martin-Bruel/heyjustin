@@ -1,4 +1,5 @@
-import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { ButtonClick } from '../../messaging/index.js';
 import { type User, UserMessagesService } from '../../users/index.js';
 import { ValidationButton } from '../models/validation-button.js';

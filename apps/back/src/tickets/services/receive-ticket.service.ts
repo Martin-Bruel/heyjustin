@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
-import { assignLogContext } from '../../logging/index.js';
+import { Injectable } from '@nestjs/common';
+import { assignLogContext, Logger } from '../../logging/index.js';
 import {
   ReceiptReaderService,
   ReceiptReadingError,
@@ -119,9 +119,8 @@ export class ReceiveTicketService {
           state.invoiceDetails,
         );
       } catch (error) {
-        this.logger.warn('Recap not sent', {
+        this.logger.failure('Recap not sent', error, {
           event: TICKET_LOG_EVENTS.recapNotSent,
-          error: error instanceof Error ? error.message : String(error),
         });
         // without a recap the ticket could never be answered
         ticket.fail(RECAP_NOT_SENT);

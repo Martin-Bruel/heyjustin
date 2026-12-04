@@ -1,5 +1,6 @@
 import { AiModule as NestAiModule } from '@nestjs/ai';
-import { Logger, Module } from '@nestjs/common';
+import { Logger } from '../logging/index.js';
+import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AI_LOG_EVENTS } from './ai-log-events.js';
 import { AI_MODELS } from './ai-models.js';

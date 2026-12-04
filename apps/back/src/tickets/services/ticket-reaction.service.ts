@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
 import type { Reaction } from '../models/reaction.js';
 import type { Ticket } from '../models/ticket.js';
 import { TicketRepository } from '../repositories/ticket.repository.js';
@@ -9,8 +10,8 @@ import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
  * Brings the reaction shown on the channel in line with the ticket status.
  *
  * Call it after a transition has been saved. Best-effort: if the channel
- * fails, it logs a warning and the ticket stays saved with its outdated
- * reaction, so a retry (or a job scanning outdated tickets) can run this
+ * fails, it logs it (a warning, or an incident for an unknown error) and the
+ * ticket stays saved with its outdated reaction, so a retry (or a job scanning outdated tickets) can run this
  * again safely: it does nothing when the reaction is already right.
  */
 @Injectable()
@@ -28,10 +29,9 @@ export class TicketReactionService {
     try {
       await this.ticketNotifierService.showReaction(ticket, reaction);
     } catch (error) {
-      this.logger.warn('Reaction not updated', {
+      this.logger.failure('Reaction not updated', error, {
         event: TICKET_LOG_EVENTS.reactionNotUpdated,
         ticketId: ticket.id,
-        error: error instanceof Error ? error.message : String(error),
       });
       return;
     }

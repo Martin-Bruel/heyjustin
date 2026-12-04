@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
 import { MessagingGateway } from '../../messaging/index.js';
 import type { User } from '../../users/index.js';
 import { InvoiceDetails } from '../models/invoice-details.js';
@@ -6,7 +6,10 @@ import { PennylaneInfo } from '../models/pennylane-info.js';
 import { SourceMessage } from '../models/source-message.js';
 import { Ticket } from '../models/ticket.js';
 import { TicketFile } from '../models/ticket-file.js';
-import { RecordingStrategy } from '../../../test/fakes/messaging.fake.js';
+import {
+  RecordingStrategy,
+  discordDown,
+} from '../../../test/fakes/messaging.fake.js';
 import { inMemoryTickets } from '../../../test/fakes/tickets.fake.js';
 import { fakeUsers } from '../../../test/fakes/users.fake.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
@@ -155,7 +158,7 @@ describe('SendSummaryService', () => {
       new Map([[alice.id, daysAgo(5)]]),
     );
     discord.send = async () => {
-      throw new Error('Discord down');
+      throw discordDown();
     };
 
     await expect(summary()).resolves.toBeUndefined();

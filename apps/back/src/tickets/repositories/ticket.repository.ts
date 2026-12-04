@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/index.js';
 import type { SourceMessage } from '../models/source-message.js';
 import type { PendingMatchTicket, Ticket } from '../models/ticket.js';

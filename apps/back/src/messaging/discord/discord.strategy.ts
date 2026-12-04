@@ -11,9 +11,13 @@ import type {
   ProcessingTarget,
   ReactionUpdate,
 } from '../message.types.js';
-import { DiscordClient, type DiscordDirectMessage } from './discord.client.js';
+import { DiscordClient } from './discord.client.js';
+import type { DiscordDirectMessage } from './discord.models.js';
 
-/** Discord channel: users talk to the bot in direct messages. */
+/**
+ * Discord channel: users talk to the bot in direct messages. DiscordClient
+ * turns Discord's errors into the module's (MessagingError).
+ */
 @Injectable()
 export class DiscordStrategy extends ChannelStrategy {
   readonly channel = 'DISCORD';

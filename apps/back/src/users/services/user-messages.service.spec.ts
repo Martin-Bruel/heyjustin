@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import type {
   ButtonClick,
   ClickHandler,
@@ -10,6 +9,7 @@ import {
   currentLogContext,
   type LogContext,
   runInLogContext,
+  Logger,
 } from '../../logging/index.js';
 import type { User } from '../models/user.js';
 import { UserMessagesService } from './user-messages.service.js';

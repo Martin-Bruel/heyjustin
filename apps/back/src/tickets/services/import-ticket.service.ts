@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
+import { Injectable } from '@nestjs/common';
 import {
   transformFrenchVatRateToPennylaneVatRate,
   PennylaneApiError,

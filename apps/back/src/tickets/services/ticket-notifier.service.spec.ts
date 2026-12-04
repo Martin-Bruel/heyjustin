@@ -1,4 +1,5 @@
-import { Logger } from '@nestjs/common';
+import { discordDown } from '../../../test/fakes/messaging.fake.js';
+import { Logger } from '../../logging/index.js';
 import { SourceMessage } from '../models/source-message.js';
 import type { MessagingGateway } from '../../messaging/index.js';
 import type { User, UserRepository } from '../../users/index.js';
@@ -73,7 +74,7 @@ describe('TicketNotifierService', () => {
       .mockImplementation(() => {});
     const failingMessaging = {
       send: async () => {
-        throw new Error('Discord down');
+        throw discordDown();
       },
     } as unknown as MessagingGateway;
     const notifier = new TicketNotifierService(
@@ -94,7 +95,42 @@ describe('TicketNotifierService', () => {
     await expect(
       notifier.askOneReceiptPerMessage(source, alice, 2),
     ).resolves.toBe(undefined);
+    // a known failure of the app: a warning that says what failed
     expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(
+      'Reply not sent',
+      expect.objectContaining({
+        failure: 'MessagingUnavailableError',
+        channel: 'DISCORD',
+      }),
+    );
     warn.mockRestore();
+  });
+
+  it('logs an unknown error as an incident, still without throwing', async () => {
+    const error = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => {});
+    const bug = new TypeError('Cannot read properties of undefined');
+    const notifier = new TicketNotifierService(
+      {
+        send: async () => {
+          throw bug;
+        },
+      } as unknown as MessagingGateway,
+      {} as UserRepository,
+    );
+
+    await notifier.askSupportedFile(new SourceMessage('DISCORD', 'm1'), {
+      id: 'u1',
+      companyId: 'c1',
+      channel: 'DISCORD',
+      externalId: 'discord-alice',
+    });
+
+    expect(error).toHaveBeenCalledWith('Reply not sent', bug, {
+      event: 'ticket.reply.not_sent',
+    });
+    error.mockRestore();
   });
 });

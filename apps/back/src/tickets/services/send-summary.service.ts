@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
 import { type User, UserRepository } from '../../users/index.js';
 import { addDays } from '../../utils/index.js';
 import type { SourceMessage } from '../models/source-message.js';
@@ -45,9 +46,8 @@ export class SendSummaryService {
         since,
       );
     } catch (error) {
-      this.logger.warn('Summary not sent', {
+      this.logger.failure('Summary not sent', error, {
         event: TICKET_LOG_EVENTS.summaryNotSent,
-        error: error instanceof Error ? error.message : String(error),
       });
       return;
     }

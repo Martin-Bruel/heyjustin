@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { runInLogContext } from '../../logging/index.js';
+import { runInLogContext, Logger } from '../../logging/index.js';
 import { TicketRepository } from '../repositories/ticket.repository.js';
 import { MatchTicketsService } from '../services/match-tickets.service.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';

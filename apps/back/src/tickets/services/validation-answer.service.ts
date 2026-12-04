@@ -1,5 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { assignLogContext } from '../../logging/index.js';
+import { Injectable } from '@nestjs/common';
+import { assignLogContext, Logger } from '../../logging/index.js';
 import type { User } from '../../users/index.js';
 import type { Ticket } from '../models/ticket.js';
 import { TicketRepository } from '../repositories/ticket.repository.js';

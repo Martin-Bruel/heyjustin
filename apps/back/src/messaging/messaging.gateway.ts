@@ -1,7 +1,6 @@
-import { Logger } from '@nestjs/common';
-import { type FlowContext, runInLogContext } from '../logging/index.js';
+import { type FlowContext, runInLogContext, Logger } from '../logging/index.js';
 import type { Channel } from './channel.js';
-import { ChannelNotEnabledError } from './channel-not-enabled.error.js';
+import { ChannelNotEnabledError } from './errors/messaging.error.js';
 import type {
   ChannelStrategy,
   ClickHandler,
@@ -18,7 +17,9 @@ import { MESSAGING_LOG_EVENTS } from './messaging-log-events.js';
 /**
  * Public API of MessagingModule: one entry point for every messaging app.
  * Strategy context: forwards each call to the strategy of the message's
- * channel, so callers never know which apps exist.
+ * channel, so callers never know which apps exist. A call the app could not
+ * do rejects with a MessagingError (each app maps its own errors); any other
+ * error is a bug.
  */
 export class MessagingGateway {
   private readonly logger = new Logger(MessagingGateway.name);

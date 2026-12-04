@@ -1,6 +1,6 @@
 /**
  * Public API of the messaging module: other modules import from here only.
- * Not exported (internal): the Discord client and strategy, ChannelNotEnabledError.
+ * Not exported (internal): the Discord client and strategy.
  */
 export { MessagingModule } from './messaging.module.js';
 export { MessagingGateway } from './messaging.gateway.js';
@@ -20,3 +20,12 @@ export type {
   ProcessingTarget,
   ReactionUpdate,
 } from './message.types.js';
+export {
+  ChannelNotEnabledError,
+  MessagingError,
+  MessagingNotFoundError,
+  MessagingRateLimitedError,
+  MessagingRejectedError,
+  MessagingUnavailableError,
+  MessagingUnreachableError,
+} from './errors/messaging.error.js';

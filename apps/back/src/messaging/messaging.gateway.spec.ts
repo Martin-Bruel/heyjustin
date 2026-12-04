@@ -1,6 +1,6 @@
 import { currentLogContext } from '../logging/index.js';
 import type { Channel } from './channel.js';
-import { ChannelNotEnabledError } from './channel-not-enabled.error.js';
+import { ChannelNotEnabledError } from './errors/messaging.error.js';
 import {
   ChannelStrategy,
   type ClickHandler,
@@ -195,7 +195,10 @@ describe('MessagingGateway', () => {
     expect(gateway.enabledChannels).toEqual(['DISCORD']);
     await expect(
       gateway.send({ channel: 'WHATSAPP', recipientId: 'r', text: 'hi' }),
-    ).rejects.toThrow(ChannelNotEnabledError);
+    ).rejects.toMatchObject({
+      constructor: ChannelNotEnabledError,
+      channel: 'WHATSAPP',
+    });
   });
 
   it('refuses two strategies for the same channel', () => {

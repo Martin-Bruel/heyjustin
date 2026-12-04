@@ -1,5 +1,8 @@
 import { stripVTControlCharacters } from 'node:util';
-import { Logger } from '@nestjs/common';
+// Nest's own Logger: AppLogger is installed on it, as app.useLogger does
+// oxlint-disable-next-line no-restricted-imports
+import { Logger as NestLogger } from '@nestjs/common';
+import { Logger } from './logger.js';
 import { AppLogger } from './app-logger.js';
 import {
   assignLogContext,
@@ -24,14 +27,14 @@ async function captureLogs(
   process.stderr.write = capture as typeof process.stderr.write;
   const previousLevel = process.env.NEST_LOG_LEVEL;
   process.env.NEST_LOG_LEVEL = '>=debug';
-  Logger.overrideLogger(new AppLogger(format));
+  NestLogger.overrideLogger(new AppLogger(format));
   try {
     await fn();
   } finally {
     process.stdout.write = stdout;
     process.stderr.write = stderr;
     process.env.NEST_LOG_LEVEL = previousLevel;
-    Logger.overrideLogger(false);
+    NestLogger.overrideLogger(false);
   }
   // strip ANSI colors: Nest colors the console when the terminal supports it
   return stripVTControlCharacters(output.join(''));

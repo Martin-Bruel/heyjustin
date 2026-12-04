@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/crates/oxc_linter/src/rules.rs",
+  "rules": {
+    "@typescript-eslint/no-explicit-any": "off",
+    "@typescript-eslint/no-floating-promises": "warn",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@nestjs/common",
+            "importNames": [
+              "Logger"
+            ],
+            "message": "Import Logger from the logging module (src/logging): the app's Logger, with failure()."
+          }
+        ]
+      }
+    ]
+  },
+  "env": {
+    "node": true
+  }
+}

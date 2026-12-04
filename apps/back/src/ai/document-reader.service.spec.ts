@@ -1,6 +1,6 @@
 import { AiModule as NestAiModule } from '@nestjs/ai';
 import { type FakeAnswer, FakeModel, providerError } from '@nestjs/ai/testing';
-import { Logger } from '@nestjs/common';
+import { Logger } from '../logging/index.js';
 import { Test } from '@nestjs/testing';
 import { APICallError, UnsupportedFunctionalityError } from 'ai';
 import { z } from 'zod';

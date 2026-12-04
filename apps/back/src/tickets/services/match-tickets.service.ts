@@ -1,6 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
 import {
-  PennylaneApiError,
   PennylaneInvoicesService,
   PennylaneTransactionsService,
   type PennylaneInvoiceStatus,
@@ -75,18 +75,10 @@ export class MatchTicketsService {
       await this.recordOutOfScope(outOfScope);
       await this.matchAwaitingTickets(companyId, awaitingMatch);
     } catch (error) {
-      if (error instanceof PennylaneApiError) {
-        this.logger.warn('Bank matching failed, retried next run', {
-          event: TICKET_LOG_EVENTS.matchFailed,
-          companyId,
-          ...error.toLogFields(),
-        });
-      } else {
-        this.logger.error('Bank matching failed', error, {
-          event: TICKET_LOG_EVENTS.matchFailed,
-          companyId,
-        });
-      }
+      this.logger.failure('Bank matching failed, retried next run', error, {
+        event: TICKET_LOG_EVENTS.matchFailed,
+        companyId,
+      });
     } finally {
       this.companiesBeingMatched.delete(companyId);
     }

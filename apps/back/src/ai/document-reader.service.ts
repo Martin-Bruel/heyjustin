@@ -6,7 +6,8 @@ import {
   AiService,
   type InferSchemaOutput,
 } from '@nestjs/ai';
-import { Injectable, Logger } from '@nestjs/common';
+import { Logger } from '../logging/index.js';
+import { Injectable } from '@nestjs/common';
 import { ResilienceError } from '@nestjs/resilience';
 import {
   APICallError,

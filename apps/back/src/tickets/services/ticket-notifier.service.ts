@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
 import { MessagingGateway } from '../../messaging/index.js';
 import { type User, UserRepository } from '../../users/index.js';
 import { TicketRecipientUnavailableError } from '../errors/ticket-recipient-unavailable.error.js';
@@ -58,9 +59,8 @@ export class TicketNotifierService {
         signal,
       );
     } catch (error) {
-      this.logger.warn('Processing indicator not shown', {
+      this.logger.failure('Processing indicator not shown', error, {
         event: TICKET_LOG_EVENTS.processingNotShown,
-        error: error instanceof Error ? error.message : String(error),
       });
     }
   }
@@ -82,9 +82,8 @@ export class TicketNotifierService {
         replyToMessageId: ticket.source.messageId,
       });
     } catch (error) {
-      this.logger.warn('Issue not reported', {
+      this.logger.failure('Issue not reported', error, {
         event: TICKET_LOG_EVENTS.issueNotReported,
-        error: error instanceof Error ? error.message : String(error),
       });
     }
   }
@@ -142,7 +141,9 @@ export class TicketNotifierService {
         replyToMessageId: source.messageId,
       });
     } catch (error) {
-      this.logReplyNotSent(error);
+      this.logger.failure('Reply not sent', error, {
+        event: TICKET_LOG_EVENTS.replyNotSent,
+      });
     }
   }
 
@@ -163,15 +164,10 @@ export class TicketNotifierService {
         replyToMessageId: source.messageId,
       });
     } catch (error) {
-      this.logReplyNotSent(error);
+      this.logger.failure('Reply not sent', error, {
+        event: TICKET_LOG_EVENTS.replyNotSent,
+      });
     }
-  }
-
-  private logReplyNotSent(error: unknown): void {
-    this.logger.warn('Reply not sent', {
-      event: TICKET_LOG_EVENTS.replyNotSent,
-      error: error instanceof Error ? error.message : String(error),
-    });
   }
 
   private async recipientOf(ticket: Ticket): Promise<string> {

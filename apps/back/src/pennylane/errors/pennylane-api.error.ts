@@ -1,3 +1,4 @@
+import type { LoggableError } from '../../logging/index.js';
 /** Why a Pennylane call failed: fixed reasons, safe to store and show. */
 export const PENNYLANE_FAILURES = {
   /** the company has no Pennylane token: no call was made */
@@ -38,7 +39,7 @@ export interface PennylaneErrorDetails {
  * A Pennylane call failed. The message is one of the fixed reasons above;
  * `details` hold what Pennylane said, allow-listed, for the logs.
  */
-export class PennylaneApiError extends Error {
+export class PennylaneApiError extends Error implements LoggableError {
   constructor(
     readonly failure: PennylaneFailure,
     readonly context: {

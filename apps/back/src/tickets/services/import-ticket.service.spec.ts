@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
 import { MessagingGateway } from '../../messaging/index.js';
 import { PennylaneApiError } from '../../pennylane/index.js';
 import type { User } from '../../users/index.js';

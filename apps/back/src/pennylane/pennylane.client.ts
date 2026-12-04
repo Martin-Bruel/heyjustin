@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Logger } from '../logging/index.js';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   CircuitBreakerPolicy,
   ResilienceError,

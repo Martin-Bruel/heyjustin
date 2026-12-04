@@ -28,7 +28,8 @@ export const REDACTED_FIELDS = [
  *   logs by Grafana Alloy or Promtail), params at the root, the fields of the
  *   current log context added (channel, userId, ticketId…), "info" level.
  *
- * Classes keep using `new Logger(MyClass.name)` and `logger.log(msg, { event })`.
+ * Classes keep using `new Logger(MyClass.name)` (the logging module's Logger)
+ * and `logger.log(msg, { event })`.
  * Level threshold: the `NEST_LOG_LEVEL` env var (e.g. `>=log`).
  */
 export class AppLogger extends ConsoleLogger {

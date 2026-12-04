@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger } from '../../logging/index.js';
 import { MessagingGateway } from '../../messaging/index.js';
 import {
   type Extraction,
@@ -9,7 +9,10 @@ import type { User } from '../../users/index.js';
 import { InvoiceDetails } from '../models/invoice-details.js';
 import { SourceMessage } from '../models/source-message.js';
 import { TicketFile } from '../models/ticket-file.js';
-import { RecordingStrategy } from '../../../test/fakes/messaging.fake.js';
+import {
+  RecordingStrategy,
+  discordDown,
+} from '../../../test/fakes/messaging.fake.js';
 import { inMemoryTickets } from '../../../test/fakes/tickets.fake.js';
 import { fakeUsers } from '../../../test/fakes/users.fake.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
@@ -214,7 +217,7 @@ describe('ReceiveTicketService', () => {
     it('still shows ❌ when the failure reply cannot be sent', async () => {
       const { service, discord } = setup(rejected);
       discord.send = async () => {
-        throw new Error('Discord down');
+        throw discordDown();
       };
 
       const ticket = await service.receive(alice, document);
@@ -230,7 +233,7 @@ describe('ReceiveTicketService', () => {
       const send = discord.send.bind(discord);
       discord.send = async (message) => {
         // the recap fails, the failure reply goes through
-        if (message.buttons?.length) throw new Error('Discord down');
+        if (message.buttons?.length) throw discordDown();
         return send(message);
       };
 
@@ -283,7 +286,7 @@ describe('ReceiveTicketService', () => {
 
     it('lets the flow go on when it cannot be shown', async () => {
       const { service, discord } = setup();
-      discord.processingError = new Error('Discord down');
+      discord.processingError = discordDown();
 
       const ticket = await service.receive(alice, document);
 

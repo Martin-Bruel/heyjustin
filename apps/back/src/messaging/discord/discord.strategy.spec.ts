@@ -1,5 +1,6 @@
 import type { IncomingMessage } from '../message.types.js';
-import type { DiscordClient, DiscordDirectMessage } from './discord.client.js';
+import type { DiscordClient } from './discord.client.js';
+import type { DiscordDirectMessage } from './discord.models.js';
 import { DiscordStrategy } from './discord.strategy.js';
 
 /** Captures the DM handler and what the strategy asks Discord to do. */
