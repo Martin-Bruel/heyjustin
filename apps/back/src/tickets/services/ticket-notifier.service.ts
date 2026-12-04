@@ -7,14 +7,14 @@ import type { Reaction } from '../models/reaction.js';
 import type { SourceMessage } from '../models/source-message.js';
 import type { Ticket } from '../models/ticket.js';
 import { ValidationButton } from '../models/validation-button.js';
+import { formatValidationRecap } from '../messages/recap.message.js';
+import { EMOJI_BY_REACTION } from '../messages/reaction-emoji.js';
 import {
-  EMOJI_BY_REACTION,
   formatOneReceiptPerMessage,
   formatProcessingFailure,
-  formatSummary,
   formatUnsupportedFile,
-  formatValidationRecap,
-} from './ticket-messages.js';
+} from '../messages/rejection.message.js';
+import { formatSummary } from '../messages/summary.message.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 
 /**

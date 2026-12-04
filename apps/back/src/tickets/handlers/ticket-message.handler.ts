@@ -9,7 +9,7 @@ import { TicketFile } from '../models/ticket-file.js';
 import { ReceiveTicketService } from '../services/receive-ticket.service.js';
 import { SendSummaryService } from '../services/send-summary.service.js';
 import { TicketNotifierService } from '../services/ticket-notifier.service.js';
-import { SUMMARY_COMMAND } from '../services/ticket-messages.js';
+import { SUMMARY_COMMAND } from '../messages/summary.message.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 
 /**
