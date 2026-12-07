@@ -1,13 +1,26 @@
--- CreateEnum
-CREATE TYPE "TicketStatus" AS ENUM ('RECEIVED', 'AWAITING_VALIDATION', 'PENDING_MATCH', 'MATCHED', 'MANUAL', 'FAILED', 'DUPLICATE');
+-- The whole schema: the migrations were squashed into this one before the
+-- first deployment (persistence.md).
+
+-- CreateSchema
+CREATE SCHEMA IF NOT EXISTS "public";
 
 -- CreateEnum
-CREATE TYPE "Reaction" AS ENUM ('PENDING', 'MATCHED', 'MANUAL', 'FAILED', 'DUPLICATE');
+CREATE TYPE "Language" AS ENUM ('en', 'fr');
+
+-- CreateEnum
+CREATE TYPE "Channel" AS ENUM ('WHATSAPP', 'DISCORD');
+
+-- CreateEnum
+CREATE TYPE "TicketStatus" AS ENUM ('RECEIVED', 'AWAITING_VALIDATION', 'IMPORTING', 'PENDING_MATCH', 'MATCHED', 'MANUAL', 'FAILED', 'CANCELLED', 'DUPLICATE');
+
+-- CreateEnum
+CREATE TYPE "Reaction" AS ENUM ('IMPORTED', 'FAILED', 'DUPLICATE', 'CANCELLED');
 
 -- CreateTable
 CREATE TABLE "Company" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
+    "pennylaneApiToken" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "Company_pkey" PRIMARY KEY ("id")
@@ -17,8 +30,11 @@ CREATE TABLE "Company" (
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,
     "companyId" TEXT NOT NULL,
-    "phoneNumber" TEXT NOT NULL,
+    "channel" "Channel" NOT NULL,
+    "externalId" TEXT NOT NULL,
+    "language" "Language" NOT NULL DEFAULT 'fr',
     "lastInboundAt" TIMESTAMP(3),
+    "lastSummaryAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
@@ -30,17 +46,25 @@ CREATE TABLE "Ticket" (
     "companyId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
     "status" "TicketStatus" NOT NULL DEFAULT 'RECEIVED',
+    "channel" "Channel" NOT NULL DEFAULT 'WHATSAPP',
     "sourceMessageId" TEXT NOT NULL,
     "caption" TEXT,
     "displayedReaction" "Reaction",
+    "supplierPennylaneId" BIGINT,
     "supplierName" TEXT,
+    "supplierVatNumber" TEXT,
+    "supplierRegistrationNumber" TEXT,
     "issuedOn" DATE,
+    "dueOn" DATE,
     "totalCents" INTEGER,
     "vatCents" INTEGER,
+    "vatRateBasisPoints" INTEGER,
     "currency" TEXT NOT NULL DEFAULT 'EUR',
-    "pennylaneSupplierId" TEXT,
-    "pennylaneInvoiceId" TEXT,
-    "pennylaneTransactionId" TEXT,
+    "pennylaneSupplierId" BIGINT,
+    "pennylaneInvoiceId" BIGINT,
+    "importedAt" TIMESTAMP(3),
+    "issue" TEXT,
+    "statusChangedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -58,13 +82,16 @@ CREATE TABLE "TicketFile" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "User_phoneNumber_key" ON "User"("phoneNumber");
-
--- CreateIndex
-CREATE UNIQUE INDEX "Ticket_sourceMessageId_key" ON "Ticket"("sourceMessageId");
+CREATE UNIQUE INDEX "User_channel_externalId_key" ON "User"("channel", "externalId");
 
 -- CreateIndex
 CREATE INDEX "Ticket_companyId_status_idx" ON "Ticket"("companyId", "status");
+
+-- CreateIndex
+CREATE INDEX "Ticket_userId_statusChangedAt_idx" ON "Ticket"("userId", "statusChangedAt");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Ticket_channel_sourceMessageId_key" ON "Ticket"("channel", "sourceMessageId");
 
 -- AddForeignKey
 ALTER TABLE "User" ADD CONSTRAINT "User_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -77,3 +104,4 @@ ALTER TABLE "Ticket" ADD CONSTRAINT "Ticket_userId_fkey" FOREIGN KEY ("userId") 
 
 -- AddForeignKey
 ALTER TABLE "TicketFile" ADD CONSTRAINT "TicketFile_ticketId_fkey" FOREIGN KEY ("ticketId") REFERENCES "Ticket"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+

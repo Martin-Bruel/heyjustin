@@ -23,6 +23,7 @@ model User {
   companyId     String
   channel       Channel // a user talks to us on exactly one messaging channel
   externalId    String // the user on that channel: phone number on WhatsApp ("33612345678"), user id on Discord
+  language      Language  @default(fr) // what we write to the user in (most customers are French)
   lastInboundAt DateTime? // WhatsApp only: opens the 24-hour messaging window
   lastSummaryAt DateTime  @default(now()) // the last summary sent: the next one tells what changed since (a new user: nothing before)
   createdAt     DateTime  @default(now())
@@ -31,6 +32,12 @@ model User {
   tickets Ticket[]
 
   @@unique([channel, externalId])
+}
+
+// ISO 639-1 codes, lower case (unlike the other enums): the codes Intl and the messaging apps use
+enum Language {
+  en
+  fr
 }
 
 // Messaging app a ticket was received on

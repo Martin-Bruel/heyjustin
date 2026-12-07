@@ -13,7 +13,7 @@ employee sees the progress through a reaction on their message.
 | Term | Meaning |
 |---|---|
 | **Company** | A customer of the product, with its Pennylane account. |
-| **User** | An employee sending receipts. Belongs to one company, talks to us on **exactly one channel**. |
+| **User** | An employee sending receipts. Belongs to one company, talks to us on **exactly one channel**, in **one language** (`fr` by default, or `en`). |
 | **Channel** | The messaging app (`WHATSAPP`, `DISCORD`). Owned by the `messaging` module. |
 | **External id** | The user on their channel: phone number on WhatsApp (`33612345678`), user id on Discord. |
 | **Ticket** | One receipt sent by a user, followed from reception to accounting. |
@@ -143,19 +143,20 @@ with a line naming the command.
 ```
 src/
 ├── messaging/   # generic transport: gateway + one strategy per app (discord/). Owns Channel.
-├── users/       # users and their channel; identifies senders (UserMessagesService)
+├── users/       # users, their channel and language; identifies senders (UserMessagesService)
 ├── companies/   # companies and their secrets (Pennylane token, encrypted)
 ├── tickets/     # the ticket lifecycle and its InvoiceDetails, from reception to the bank match
 ├── receipts/    # what a receipt is and how it is read: schema, prompt, rules. Gives an Extraction (a result).
 ├── ai/          # language models (@nestjs/ai): provider by config, generic document reading, no business
 ├── pennylane/   # Pennylane API v2: injectable services (suppliers, invoices, transactions), called with the company id; no business
+├── i18n/        # the languages we write to users in (Language); no Nest module
 ├── logging/     # JSON logger, per-flow log context
 └── prisma/      # database client
 ```
 
-Dependencies: `tickets → users → messaging`, `tickets → receipts → ai`,
-`tickets → receipts → pennylane → companies`, `tickets → pennylane`,
-everyone → `prisma`. Each module
+Dependencies: `tickets → users → messaging`, `users → i18n`,
+`tickets → receipts → ai`, `tickets → receipts → pennylane → companies`,
+`tickets → pennylane`, everyone → `prisma`. Each module
 exposes its public API in `index.ts`.
 
 ## Channels

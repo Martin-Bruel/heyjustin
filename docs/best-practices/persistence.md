@@ -49,4 +49,9 @@ never reads another module's tables.
   must print an empty migration. Drop the database.
 - A migration applied nowhere yet (not deployed, not committed) can be
   replaced instead of stacking a migration that undoes it.
+- Before the first deployment, the whole history can be squashed into one
+  `init` migration (`prisma migrate diff --from-empty --to-schema`, then
+  `prisma migrate reset` on each dev database): no data to bring along.
+  First check that no migration holds SQL the schema cannot express (a
+  `CHECK`, a trigger, a partial index): it would be lost.
 - A new required column on an existing table needs a default or a backfill.
