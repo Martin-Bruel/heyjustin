@@ -2,7 +2,8 @@
 
 Date: 2026-12-07 · Status: accepted · Supersedes the Pennylane message as the
 ticket's issue of [024](024-typed-messaging-errors.md), and the `summary`
-command in English only of [023](023-conversation-without-follow-up.md)
+command in English only of [023](023-conversation-without-follow-up.md) · The texts per language and the single place
+applying the language superseded by [027](027-texts-beside-their-message.md)
 
 ## Context
 

@@ -1,5 +1,3 @@
-import type { MessageButton } from '../../messaging/index.js';
-
 /** The user's answer to a recap. */
 export type ValidationAnswer = 'validate' | 'cancel';
 
@@ -20,22 +18,6 @@ export class ValidationButton {
     readonly answer: ValidationAnswer,
     readonly ticketId: string,
   ) {}
-
-  /** The recap's buttons for a ticket: validate, then cancel. */
-  static recapButtons(ticketId: string): MessageButton[] {
-    return [
-      {
-        id: new ValidationButton('validate', ticketId).id,
-        label: 'Validate',
-        style: 'success',
-      },
-      {
-        id: new ValidationButton('cancel', ticketId).id,
-        label: 'Cancel',
-        style: 'danger',
-      },
-    ];
-  }
 
   /** `null` when the id is not one of ours (another button, another feature). */
   static fromId(id: string): ValidationButton | null {

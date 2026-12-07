@@ -2,7 +2,12 @@ import {
   InvoiceDetails,
   type InvoiceDetailsProps,
 } from '../models/invoice-details.js';
-import { formatValidationRecap } from './recap.message.js';
+import { ValidationButton } from '../models/validation-button.js';
+import { recapButtons, recapMessage } from './recap.message.js';
+
+/** The recap, as an English user reads it. */
+const englishRecap = (invoiceDetails: InvoiceDetails) =>
+  recapMessage(invoiceDetails, 'en');
 
 const invoiceDetailsWith = (
   overrides: Partial<InvoiceDetailsProps> = {},
@@ -25,7 +30,7 @@ const invoiceDetailsWith = (
 
 describe('the recap', () => {
   it('formats the recap in English, with day-first dates', () => {
-    const recap = formatValidationRecap(invoiceDetailsWith());
+    const recap = englishRecap(invoiceDetailsWith());
 
     expect(recap).toContain(
       'Supplier: easyJet Airline Company Limited (new in Pennylane)',
@@ -38,7 +43,7 @@ describe('the recap', () => {
   });
 
   it('shows the due date of an invoice paid later', () => {
-    const recap = formatValidationRecap(
+    const recap = englishRecap(
       invoiceDetailsWith({ dueOn: new Date('2026-12-01') }),
     );
 
@@ -46,7 +51,7 @@ describe('the recap', () => {
   });
 
   it('shows the existing supplier under its Pennylane name', () => {
-    const recap = formatValidationRecap(
+    const recap = englishRecap(
       invoiceDetailsWith({
         supplier: {
           // as Pennylane has it
@@ -63,7 +68,7 @@ describe('the recap', () => {
 
   it('shows decimal VAT rates, and no rate when none is printed', () => {
     const recap = (vatRateBasisPoints: number | null) =>
-      formatValidationRecap(
+      englishRecap(
         invoiceDetailsWith({
           totalCents: 1055,
           vatCents: 55,
@@ -76,8 +81,42 @@ describe('the recap', () => {
   });
 
   it('ends the recap with the summary command', () => {
-    expect(formatValidationRecap(invoiceDetailsWith())).toMatch(
+    expect(englishRecap(invoiceDetailsWith())).toMatch(
       /Send "summary" anytime to see what became of your receipts\.$/,
     );
+  });
+
+  it('writes the recap in French, with French formats', () => {
+    expect(
+      recapMessage(invoiceDetailsWith({ dueOn: new Date('2026-12-01') }), 'fr'),
+    ).toBe(
+      [
+        '🧾 Nouveau justificatif',
+        'Fournisseur : easyJet Airline Company Limited (nouveau dans Pennylane)',
+        'Date : 01/11/2026',
+        'Échéance : 01/12/2026',
+        'Total TTC : 1\u202f234,56\u00a0€',
+        'TVA (20\u00a0%) : 205,76\u00a0€',
+        '',
+        'Envoyez « résumé » à tout moment pour savoir ce que sont devenus vos justificatifs.',
+      ].join('\n'),
+    );
+  });
+
+  it('gives the recap its buttons, each carrying its answer', () => {
+    const buttons = recapButtons('t1', 'en');
+
+    expect(buttons.map((b) => [b.label, b.style])).toEqual([
+      ['Validate', 'success'],
+      ['Cancel', 'danger'],
+    ]);
+    expect(recapButtons('t1', 'fr').map((b) => b.label)).toEqual([
+      'Valider',
+      'Annuler',
+    ]);
+    expect(buttons.map((b) => ValidationButton.fromId(b.id))).toEqual([
+      new ValidationButton('validate', 't1'),
+      new ValidationButton('cancel', 't1'),
+    ]);
   });
 });

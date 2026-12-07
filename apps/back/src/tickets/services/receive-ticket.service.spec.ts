@@ -187,7 +187,7 @@ describe('ReceiveTicketService', () => {
         {
           recipientId: 'discord-alice',
           replyToMessageId: 'm1',
-          text: '❌ I could not process this receipt: Receipt rejected: the receipt is not readable. Please send it again.',
+          text: '❌ I could not process this receipt: the receipt is not readable. Please send it again.',
         },
       ]);
       expect(discord.reactions.map((r) => r.emoji)).toEqual(['❌']);

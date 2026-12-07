@@ -7,6 +7,7 @@ import {
   TicketUserMovedError,
   TicketUserNotFoundError,
 } from '../errors/ticket-recipient-unavailable.error.js';
+import { InvoiceDetails } from '../models/invoice-details.js';
 import { Ticket } from '../models/ticket.js';
 import { TicketNotifierService } from './ticket-notifier.service.js';
 
@@ -143,5 +144,49 @@ describe('TicketNotifierService', () => {
       },
     );
     error.mockRestore();
+  });
+
+  it("writes to the user in their language, the recap's buttons included", async () => {
+    const sent: { text: string; buttons?: { label: string }[] }[] = [];
+    const messaging = {
+      send: async (message: (typeof sent)[number]) => {
+        sent.push(message);
+        return 'recap-1';
+      },
+    } as unknown as MessagingGateway;
+    const camille: User = {
+      id: 'u1',
+      companyId: 'c1',
+      channel: 'DISCORD',
+      externalId: 'discord-camille',
+      language: 'fr',
+    };
+    const notifier = new TicketNotifierService(messaging, {
+      findById: async () => camille,
+    } as unknown as UserRepository);
+
+    await notifier.requestValidation(
+      ticket,
+      new InvoiceDetails({
+        supplier: {
+          name: 'easyJet',
+          vatNumber: null,
+          registrationNumber: null,
+          pennylaneId: 1,
+        },
+        issuedOn: new Date('2026-11-01'),
+        dueOn: new Date('2026-11-01'),
+        totalCents: 1200,
+        vatCents: 200,
+        vatRateBasisPoints: 2000,
+        currency: 'EUR',
+      }),
+    );
+
+    expect(sent[0].text).toMatch(/^🧾 Nouveau justificatif\n/);
+    expect(sent[0].buttons?.map((button) => button.label)).toEqual([
+      'Valider',
+      'Annuler',
+    ]);
   });
 });

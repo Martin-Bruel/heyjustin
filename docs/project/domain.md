@@ -22,7 +22,11 @@ employee sees the progress through a reaction on their message.
 | **Recap** | The message showing the invoice details, with *Validate* / *Cancel* buttons. |
 | **Reaction** | The emoji put on the source message to show the ticket progress. |
 
-User-facing texts are in English, with day-first dates (en-GB format).
+User-facing texts are in each user's language (`User.language`, French by
+default, [decision 025](decisions/025-user-language.md)): French addressing
+the user as "vous" (`fr-FR` formats), or English (`en-GB`, day-first dates).
+Each message holds its texts, every language side by side
+([decision 027](decisions/027-texts-beside-their-message.md)).
 
 ## Ticket lifecycle
 
@@ -149,12 +153,12 @@ src/
 ├── receipts/    # what a receipt is and how it is read: schema, prompt, rules. Gives an Extraction (a result).
 ├── ai/          # language models (@nestjs/ai): provider by config, generic document reading, no business
 ├── pennylane/   # Pennylane API v2: injectable services (suppliers, invoices, transactions), called with the company id; no business
-├── i18n/        # the languages we write to users in (Language); no Nest module
+├── i18n/        # the languages we write to users in, their value formats; no Nest module
 ├── logging/     # JSON logger, per-flow log context
 └── prisma/      # database client
 ```
 
-Dependencies: `tickets → users → messaging`, `users → i18n`,
+Dependencies: `tickets → users → messaging`, `users → i18n`, `tickets → i18n`,
 `tickets → receipts → ai`, `tickets → receipts → pennylane → companies`,
 `tickets → pennylane`, everyone → `prisma`. Each module
 exposes its public API in `index.ts`.

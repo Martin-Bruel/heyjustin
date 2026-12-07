@@ -1,36 +1,102 @@
+import {
+  type Language,
+  lines,
+  type Localized,
+  VALUE_FORMAT_BY_LANGUAGE,
+} from '../../i18n/index.js';
+import type { MessageButton } from '../../messaging/index.js';
 import type { InvoiceDetails } from '../models/invoice-details.js';
-import { formatDate, formatMoney, formatPercent } from './format.js';
-import { SUMMARY_COMMAND } from './summary.message.js';
+import { ValidationButton } from '../models/validation-button.js';
+import { SUMMARY_COMMANDS } from './summary.message.js';
 
-/** The recap of what was read, sent for validation with its buttons. */
-export function formatValidationRecap(invoiceDetails: InvoiceDetails): string {
-  const { issuedOn, dueOn, currency } = invoiceDetails;
+/** What the recap shows, formatted in the user's language. */
+type Recap = {
+  supplier: string;
+  isNewSupplier: boolean;
+  date: string;
+  /** an invoice paid later only: the bank matching waits until then */
+  dueDate: string | null;
+  total: string;
+  vat: string;
+  /** `null` when the receipt prints none */
+  vatRate: string | null;
+  summaryCommand: string;
+};
 
+const RECAP_TEXT: Localized<(recap: Recap) => string> = {
+  en: (recap) =>
+    lines(
+      '🧾 New receipt',
+      `Supplier: ${recap.supplier} (${recap.isNewSupplier ? 'new' : 'existing'} in Pennylane)`,
+      `Date: ${recap.date}`,
+      recap.dueDate && `Due: ${recap.dueDate}`,
+      `Total (incl. VAT): ${recap.total}`,
+      recap.vatRate
+        ? `VAT (${recap.vatRate}): ${recap.vat}`
+        : `VAT: ${recap.vat}`,
+      '',
+      `Send "${recap.summaryCommand}" anytime to see what became of your receipts.`,
+    ),
+  fr: (recap) =>
+    lines(
+      '🧾 Nouveau justificatif',
+      `Fournisseur : ${recap.supplier} (${recap.isNewSupplier ? 'nouveau' : 'existant'} dans Pennylane)`,
+      `Date : ${recap.date}`,
+      recap.dueDate && `Échéance : ${recap.dueDate}`,
+      `Total TTC : ${recap.total}`,
+      recap.vatRate
+        ? `TVA (${recap.vatRate}) : ${recap.vat}`
+        : `TVA : ${recap.vat}`,
+      '',
+      `Envoyez « ${recap.summaryCommand} » à tout moment pour savoir ce que sont devenus vos justificatifs.`,
+    ),
+};
+
+const BUTTON_LABELS: Localized<{ validate: string; cancel: string }> = {
+  en: { validate: 'Validate', cancel: 'Cancel' },
+  fr: { validate: 'Valider', cancel: 'Annuler' },
+};
+
+/**
+ * The recap of what was read, sent for validation with its buttons. Nothing
+ * is sent after it: it names the summary command (decision 023).
+ */
+export function recapMessage(
+  invoiceDetails: InvoiceDetails,
+  language: Language,
+): string {
+  const format = VALUE_FORMAT_BY_LANGUAGE[language];
+  const { supplier, issuedOn, dueOn, currency, vatRateBasisPoints } =
+    invoiceDetails;
+  return RECAP_TEXT[language]({
+    supplier: supplier.name,
+    isNewSupplier: supplier.pennylaneId === null,
+    date: format.date(issuedOn),
+    dueDate: dueOn > issuedOn ? format.date(dueOn) : null,
+    total: format.money(invoiceDetails.totalCents, currency),
+    vat: format.money(invoiceDetails.vatCents, currency),
+    vatRate:
+      vatRateBasisPoints === null ? null : format.percent(vatRateBasisPoints),
+    summaryCommand: SUMMARY_COMMANDS[language],
+  });
+}
+
+/** The recap's buttons for a ticket: validate, then cancel. */
+export function recapButtons(
+  ticketId: string,
+  language: Language,
+): MessageButton[] {
+  const labels = BUTTON_LABELS[language];
   return [
-    '🧾 New receipt',
-    `Supplier: ${supplierLine(invoiceDetails)}`,
-    `Date: ${formatDate(issuedOn)}`,
-    // an invoice paid later: the bank matching waits until then
-    ...(dueOn > issuedOn ? [`Due: ${formatDate(dueOn)}`] : []),
-    `Total (incl. VAT): ${formatMoney(invoiceDetails.totalCents, currency)}`,
-    `${vatLabel(invoiceDetails.vatRateBasisPoints)}: ${formatMoney(invoiceDetails.vatCents, currency)}`,
-    // nothing is sent after the recap: what follows is told on demand
-    // (decision 023)
-    '',
-    `Send "${SUMMARY_COMMAND}" anytime to see what became of your receipts.`,
-  ].join('\n');
-}
-
-/** The supplier the invoice will go to: an existing one, or a new one. */
-function supplierLine({ supplier }: InvoiceDetails): string {
-  return supplier.pennylaneId
-    ? `${supplier.name} (existing in Pennylane)`
-    : `${supplier.name} (new in Pennylane)`;
-}
-
-/** `VAT (20%)`, or `VAT` when the receipt prints no rate. */
-function vatLabel(rateBasisPoints: number | null): string {
-  return rateBasisPoints === null
-    ? 'VAT'
-    : `VAT (${formatPercent(rateBasisPoints)})`;
+    {
+      id: new ValidationButton('validate', ticketId).id,
+      label: labels.validate,
+      style: 'success',
+    },
+    {
+      id: new ValidationButton('cancel', ticketId).id,
+      label: labels.cancel,
+      style: 'danger',
+    },
+  ];
 }

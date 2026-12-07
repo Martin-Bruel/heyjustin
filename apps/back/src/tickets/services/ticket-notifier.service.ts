@@ -10,21 +10,20 @@ import type { InvoiceDetails } from '../models/invoice-details.js';
 import type { Reaction } from '../models/reaction.js';
 import type { SourceMessage } from '../models/source-message.js';
 import type { Ticket } from '../models/ticket.js';
-import { ValidationButton } from '../models/validation-button.js';
-import { formatValidationRecap } from '../messages/recap.message.js';
 import { EMOJI_BY_REACTION } from '../messages/reaction-emoji.js';
+import { recapButtons, recapMessage } from '../messages/recap.message.js';
 import {
-  formatOneReceiptPerMessage,
-  formatProcessingFailure,
-  formatUnsupportedFile,
+  processingFailureMessage,
+  severalFilesMessage,
+  unsupportedFileMessage,
 } from '../messages/rejection.message.js';
-import { formatSummary } from '../messages/summary.message.js';
+import { summaryMessage } from '../messages/summary.message.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 
 /**
- * Tells the user about their ticket, on the channel the ticket came from.
- * Calls MessagingGateway directly (an internal module with a generic API):
- * this service only turns ticket concepts into messages.
+ * Tells the user about their ticket, on the channel the ticket came from, in
+ * their language. Calls MessagingGateway directly (an internal module with a
+ * generic API): this service only turns ticket concepts into messages.
  */
 @Injectable()
 export class TicketNotifierService {
@@ -39,7 +38,7 @@ export class TicketNotifierService {
   async showReaction(ticket: Ticket, reaction: Reaction | null): Promise<void> {
     await this.messagingGateway.react({
       channel: ticket.source.channel,
-      recipientId: await this.recipientOf(ticket),
+      recipientId: (await this.recipientOf(ticket)).externalId,
       messageId: ticket.source.messageId,
       emoji: reaction ? EMOJI_BY_REACTION[reaction] : null,
     });
@@ -56,7 +55,7 @@ export class TicketNotifierService {
       await this.messagingGateway.showProcessing(
         {
           channel: ticket.source.channel,
-          recipientId: await this.recipientOf(ticket),
+          recipientId: (await this.recipientOf(ticket)).externalId,
           messageId: ticket.source.messageId,
         },
         signal,
@@ -80,10 +79,11 @@ export class TicketNotifierService {
     const { state } = ticket;
     if (state.status !== 'FAILED') return;
     try {
+      const user = await this.recipientOf(ticket);
       await this.messagingGateway.send({
         channel: ticket.source.channel,
-        recipientId: await this.recipientOf(ticket),
-        text: formatProcessingFailure(state.errorCode),
+        recipientId: user.externalId,
+        text: processingFailureMessage(state.errorCode, user.language),
         replyToMessageId: ticket.source.messageId,
       });
     } catch (error) {
@@ -104,12 +104,13 @@ export class TicketNotifierService {
     ticket: Ticket,
     invoiceDetails: InvoiceDetails,
   ): Promise<void> {
+    const user = await this.recipientOf(ticket);
     await this.messagingGateway.send({
       channel: ticket.source.channel,
-      recipientId: await this.recipientOf(ticket),
-      text: formatValidationRecap(invoiceDetails),
+      recipientId: user.externalId,
+      text: recapMessage(invoiceDetails, user.language),
       replyToMessageId: ticket.source.messageId,
-      buttons: ValidationButton.recapButtons(ticket.id),
+      buttons: recapButtons(ticket.id, user.language),
     });
     this.logger.log(
       'Validation requested',
@@ -131,7 +132,7 @@ export class TicketNotifierService {
     await this.messagingGateway.send({
       channel: command.channel,
       recipientId: sender.externalId,
-      text: formatSummary(tickets, since),
+      text: summaryMessage(tickets, since, sender.language),
       replyToMessageId: command.messageId,
     });
   }
@@ -145,7 +146,7 @@ export class TicketNotifierService {
       await this.messagingGateway.send({
         channel: source.channel,
         recipientId: sender.externalId,
-        text: formatUnsupportedFile(),
+        text: unsupportedFileMessage(sender.language),
         replyToMessageId: source.messageId,
       });
     } catch (error) {
@@ -170,7 +171,7 @@ export class TicketNotifierService {
       await this.messagingGateway.send({
         channel: source.channel,
         recipientId: sender.externalId,
-        text: formatOneReceiptPerMessage(fileCount),
+        text: severalFilesMessage(fileCount, sender.language),
         replyToMessageId: source.messageId,
       });
     } catch (error) {
@@ -182,12 +183,13 @@ export class TicketNotifierService {
     }
   }
 
-  private async recipientOf(ticket: Ticket): Promise<string> {
+  /** The ticket's user, still on the channel the ticket came from. */
+  private async recipientOf(ticket: Ticket): Promise<User> {
     const user = await this.userRepository.findById(ticket.userId);
     if (!user) throw new TicketUserNotFoundError();
     // a user has one channel: if it changed, the original message is out of reach
     if (user.channel !== ticket.source.channel)
       throw new TicketUserMovedError();
-    return user.externalId;
+    return user;
   }
 }

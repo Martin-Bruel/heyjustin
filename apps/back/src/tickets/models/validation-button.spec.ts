@@ -15,19 +15,6 @@ describe('ValidationButton', () => {
     expect(ValidationButton.fromId('ticket:validate')).toBeNull();
   });
 
-  it('gives the recap its buttons, each carrying its answer', () => {
-    const buttons = ValidationButton.recapButtons('t1');
-
-    expect(buttons.map((b) => [b.label, b.style])).toEqual([
-      ['Validate', 'success'],
-      ['Cancel', 'danger'],
-    ]);
-    expect(buttons.map((b) => ValidationButton.fromId(b.id))).toEqual([
-      new ValidationButton('validate', 't1'),
-      new ValidationButton('cancel', 't1'),
-    ]);
-  });
-
   it('fits the tightest app limit, 64 bytes (Telegram)', () => {
     const id = new ValidationButton('validate', randomUUID()).id;
 

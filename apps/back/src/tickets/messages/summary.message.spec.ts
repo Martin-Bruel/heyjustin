@@ -5,7 +5,11 @@ import {
 import { PennylaneInfo } from '../models/pennylane-info.js';
 import { SourceMessage } from '../models/source-message.js';
 import { Ticket } from '../models/ticket.js';
-import { formatSummary } from './summary.message.js';
+import { isSummaryCommand, summaryMessage } from './summary.message.js';
+
+/** The summary, as an English user reads it. */
+const englishSummary = (tickets: Ticket[], since: Date) =>
+  summaryMessage(tickets, since, 'en');
 
 const invoiceDetailsWith = (
   overrides: Partial<InvoiceDetailsProps> = {},
@@ -54,7 +58,7 @@ describe('the summary', () => {
   const since = new Date('2026-11-25');
 
   it('groups the tickets by what became of them, with why and when due', () => {
-    const summary = formatSummary(
+    const summary = englishSummary(
       [
         ticketIn('PENDING_MATCH'),
         ticketIn('MATCHED'),
@@ -99,13 +103,13 @@ describe('the summary', () => {
       createdAt: new Date('2026-11-28T09:00:00Z'),
     });
 
-    expect(formatSummary([ticket], since)).toContain(
+    expect(englishSummary([ticket], since)).toContain(
       '• Receipt sent on 28/11/2026: Could not read the receipt',
     );
   });
 
   it('shows 5 tickets per group at most', () => {
-    const summary = formatSummary(
+    const summary = englishSummary(
       Array.from({ length: 7 }, () => ticketIn('MATCHED')),
       since,
     );
@@ -116,8 +120,42 @@ describe('the summary', () => {
   });
 
   it('says when nothing changed, leaving out cancelled tickets', () => {
-    expect(formatSummary([ticketIn('CANCELLED')], since)).toBe(
+    expect(englishSummary([ticketIn('CANCELLED')], since)).toBe(
       '📋 Since 25/11/2026: nothing new.',
     );
+  });
+
+  it('writes the summary in French', () => {
+    const summary = summaryMessage(
+      [ticketIn('MANUAL'), ticketIn('FAILED')],
+      since,
+      'fr',
+    );
+
+    expect(summary).toBe(
+      [
+        '📋 Depuis le 25/11/2026',
+        '',
+        '⚠️ À rapprocher par votre comptable (1)',
+        '• easyJet Airline Company Limited · 1\u202f234,56\u00a0€ · 01/11/2026 : aucun paiement bancaire trouvé 10 jours après son échéance',
+        '',
+        '❌ Non importés, merci de les renvoyer (1)',
+        '• easyJet Airline Company Limited · 1\u202f234,56\u00a0€ · 01/11/2026 : Pennylane est indisponible',
+      ].join('\n'),
+    );
+  });
+
+  it('recognizes the command of every language, whatever the case, spaces and accents', () => {
+    for (const text of [
+      'summary',
+      '  Summary ',
+      'résumé',
+      'RÉSUMÉ',
+      'resume',
+    ]) {
+      expect(isSummaryCommand(text)).toBe(true);
+    }
+    expect(isSummaryCommand('summary please')).toBe(false);
+    expect(isSummaryCommand(null)).toBe(false);
   });
 });

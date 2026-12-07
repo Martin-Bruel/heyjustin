@@ -10,7 +10,7 @@ import { TicketFile } from '../models/ticket-file.js';
 import { ReceiveTicketService } from '../services/receive-ticket.service.js';
 import { SendSummaryService } from '../services/send-summary.service.js';
 import { TicketNotifierService } from '../services/ticket-notifier.service.js';
-import { SUMMARY_COMMAND } from '../messages/summary.message.js';
+import { isSummaryCommand } from '../messages/summary.message.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 
 /**
@@ -25,8 +25,8 @@ const SUPPORTED_RECEIPT_TYPES: ReadonlySet<string> = new Set([
 
 /**
  * Entry point of tickets for messages, the same for every channel: turns a
- * message with a receipt attached into an IncomingDocument, and the text
- * `summary` into a summary. Not a Nest @Controller: it receives events, not
+ * message with a receipt attached into an IncomingDocument, and the summary
+ * command (`summary`, in any language) into a summary. Not a Nest @Controller: it receives events, not
  * HTTP requests.
  *
  * Subscribes through UserMessagesService: only registered users get here,
@@ -60,7 +60,7 @@ export class TicketMessageHandler implements OnModuleInit {
     const sourceMessage = new SourceMessage(message.channel, message.messageId);
 
     if (message.attachments.length === 0) {
-      if (message.text?.trim().toLowerCase() === SUMMARY_COMMAND) {
+      if (isSummaryCommand(message.text)) {
         await this.sendSummaryService.send(sender, sourceMessage);
         return;
       }
