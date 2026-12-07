@@ -8,11 +8,12 @@ const USER_FIELDS = {
   companyId: true,
   channel: true,
   externalId: true,
+  language: true,
 } as const;
 
 /**
- * Users: who is registered, on which channel, with which identity, and when
- * they last got a summary. Used directly by other modules (exported by
+ * Users: who is registered, on which channel, with which identity, in which
+ * language, and when they last got a summary. Used directly by other modules (exported by
  * UsersModule). Uses Prisma directly, like every repository of the app.
  */
 @Injectable()

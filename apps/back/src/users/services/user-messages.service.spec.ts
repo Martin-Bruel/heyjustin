@@ -20,6 +20,7 @@ const alice: User = {
   companyId: 'c1',
   channel: 'DISCORD',
   externalId: 'alice',
+  language: 'en',
 };
 
 function setup() {

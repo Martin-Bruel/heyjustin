@@ -65,6 +65,7 @@ const alice: User = {
   companyId: 'c1',
   channel: 'DISCORD',
   externalId: 'discord-alice',
+  language: 'en',
 };
 
 const file = new TicketFile('image/jpeg', null, Buffer.from('fake'));

@@ -30,6 +30,7 @@ const alice: User = {
   companyId: 'c1',
   channel: 'DISCORD',
   externalId: 'discord-alice',
+  language: 'en',
 };
 
 const easyJet: InvoiceSupplier = {

@@ -35,6 +35,7 @@ describe('TicketNotifierService', () => {
       companyId: 'c1',
       channel: 'DISCORD',
       externalId: 'discord-alice',
+      language: 'en',
     });
 
     await notifier.showReaction(ticket, 'IMPORTED');
@@ -55,6 +56,7 @@ describe('TicketNotifierService', () => {
       companyId: 'c1',
       channel: 'WHATSAPP',
       externalId: '33612345678',
+      language: 'en',
     });
 
     await expect(notifier.showReaction(ticket, 'IMPORTED')).rejects.toThrow(
@@ -89,6 +91,7 @@ describe('TicketNotifierService', () => {
       companyId: 'c1',
       channel: 'DISCORD',
       externalId: 'discord-alice',
+      language: 'en',
     };
     const source = new SourceMessage('DISCORD', 'm1');
 
@@ -130,6 +133,7 @@ describe('TicketNotifierService', () => {
       companyId: 'c1',
       channel: 'DISCORD',
       externalId: 'discord-alice',
+      language: 'en',
     });
 
     expect(error).toHaveBeenCalledWith('Reply not sent', bug, {
