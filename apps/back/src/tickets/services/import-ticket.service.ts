@@ -2,7 +2,7 @@ import { Logger } from '../../logging/index.js';
 import { Injectable } from '@nestjs/common';
 import {
   transformFrenchVatRateToPennylaneVatRate,
-  PennylaneApiError,
+  PennylaneError,
   PennylaneSuppliersService,
   PennylaneInvoicesService,
 } from '../../pennylane/index.js';
@@ -66,7 +66,7 @@ export class ImportTicketService {
       if (!file) throw new TicketFileNotFoundError(ticket.id);
 
       // Create the supplier if not known in Pennylane (not connected: a
-      // PennylaneApiError at this first call)
+      // PennylaneError at this first call)
       let supplierId = invoiceDetails.supplier.pennylaneId;
       if (supplierId === null) {
         const createdSupplier = await this.pennylaneSuppliersService.create(
@@ -110,21 +110,15 @@ export class ImportTicketService {
     } catch (error) {
       // ...or with the issue: Pennylane's (fixed, safe to show) or
       // a fixed one, never the text of an unknown error (an incident)
-      const durationMs = Date.now() - startedAt;
-      if (error instanceof PennylaneApiError) {
-        this.logger.warn('Pennylane import failed', {
-          event: TICKET_LOG_EVENTS.importFailed,
-          durationMs,
-          ...error.toLogFields(),
-        });
-        ticket.fail(error.message);
-      } else {
-        this.logger.error('Pennylane import failed', error, {
-          event: TICKET_LOG_EVENTS.importFailed,
-          durationMs,
-        });
-        ticket.fail(IMPORT_FAILED);
-      }
+      this.logger.failure(
+        'Pennylane import failed',
+        TICKET_LOG_EVENTS.importFailed,
+        error,
+        { durationMs: Date.now() - startedAt },
+      );
+      ticket.fail(
+        error instanceof PennylaneError ? error.message : IMPORT_FAILED,
+      );
     }
 
     // Save the ticket and sync the reaction (📥 or ❌)

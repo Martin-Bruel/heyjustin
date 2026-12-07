@@ -6,7 +6,7 @@ import type { PennylaneInvoiceStatus } from '../models/pennylane-invoice-status.
 import type { SupplierInvoiceImport } from '../models/supplier-invoice-import.js';
 import { Injectable } from '@nestjs/common';
 import { formatCents, formatDay } from '../../utils/index.js';
-import { PennylaneApiError } from '../errors/pennylane-api.error.js';
+import { PennylaneUnsupportedFileError } from '../errors/pennylane.error.js';
 import { PennylaneClient } from '../pennylane.client.js';
 import type {
   PennylaneFileAttachmentBody,
@@ -22,10 +22,7 @@ export class PennylaneInvoicesService {
   async uploadFile(companyId: string, file: PennylaneFile): Promise<number> {
     const extension = ACCEPTED_FILE_TYPES.get(file.mimeType);
     if (!extension) {
-      throw new PennylaneApiError('unsupportedFile', {
-        method: 'POST',
-        path: '/file_attachments',
-      });
+      throw new PennylaneUnsupportedFileError();
     }
     const form = new FormData();
     form.append(

@@ -1,8 +1,12 @@
-import { isLoggableError, Logger } from './logger.js';
+import { type ErrorLog, isLoggableError, Logger } from './logger.js';
 
 class AppDownError extends Error {
-  toLogFields() {
-    return { failure: 'AppDownError', status: 503 };
+  toLog(): ErrorLog {
+    return {
+      name: 'AppDownError',
+      message: 'App down',
+      payload: { code: 503 },
+    };
   }
 }
 
@@ -13,18 +17,22 @@ describe('Logger.failure', () => {
     vi.restoreAllMocks();
   });
 
-  it('logs a loggable error as a warning, with its fields', () => {
+  it('logs a loggable error as a warning, with what it says and where the flow was', () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
     const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
 
-    logger.failure('Reply not sent', new AppDownError('down'), {
-      event: 'x.not_sent',
+    logger.failure('Reply not sent', 'x.not_sent', new AppDownError(), {
+      ticketId: 't1',
     });
 
     expect(warn).toHaveBeenCalledWith('Reply not sent', {
       event: 'x.not_sent',
-      failure: 'AppDownError',
-      status: 503,
+      error: {
+        name: 'AppDownError',
+        message: 'App down',
+        payload: { code: 503 },
+      },
+      ticketId: 't1',
     });
     expect(error).not.toHaveBeenCalled();
   });
@@ -34,7 +42,7 @@ describe('Logger.failure', () => {
     const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
     const bug = new TypeError('Cannot read properties of undefined');
 
-    logger.failure('Reply not sent', bug, { event: 'x.not_sent' });
+    logger.failure('Reply not sent', 'x.not_sent', bug);
 
     expect(error).toHaveBeenCalledWith('Reply not sent', bug, {
       event: 'x.not_sent',
@@ -42,9 +50,11 @@ describe('Logger.failure', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('knows a loggable error by its log fields', () => {
-    expect(isLoggableError(new AppDownError('down'))).toBe(true);
+  it('knows a loggable error by its toLog', () => {
+    expect(isLoggableError(new AppDownError())).toBe(true);
     expect(isLoggableError(new Error('boom'))).toBe(false);
-    expect(isLoggableError({ toLogFields: () => ({}) })).toBe(false);
+    expect(
+      isLoggableError({ toLog: () => ({ name: 'x', message: 'x' }) }),
+    ).toBe(false);
   });
 });

@@ -19,5 +19,5 @@ A `UserIdentity (channel, externalId)` table allowed several channels per user.
 
 - Simple schema, no identity table.
 - If a user changes channel, their old tickets can no longer be notified:
-  `TicketRecipientUnavailableError` is thrown instead of sending a reaction to
-  a message id that does not exist on the new channel.
+  `TicketUserMovedError` is thrown instead of sending a reaction to a message
+  id that does not exist on the new channel.

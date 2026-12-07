@@ -12,4 +12,9 @@ export {
   type ClickFlow,
   type MessageFlow,
 } from './log-context.js';
-export { isLoggableError, type LoggableError, Logger } from './logger.js';
+export {
+  type ErrorLog,
+  isLoggableError,
+  type LoggableError,
+  Logger,
+} from './logger.js';

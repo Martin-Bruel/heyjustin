@@ -4,9 +4,9 @@ import type {
   ReadDocumentRequest,
 } from '../../ai/index.js';
 import {
-  PennylaneApiError,
   type PennylaneSupplier,
   type PennylaneSuppliersService,
+  PennylaneNotConnectedError,
 } from '../../pennylane/index.js';
 
 import { ReceiptReadingError } from '../errors/receipt-reading.error.js';
@@ -302,7 +302,7 @@ describe('ReceiptReaderService', () => {
       );
 
     it('as a ReceiptReadingError with a reason safe to show', async () => {
-      const pennylaneFailure = new PennylaneApiError('notConnected', {});
+      const pennylaneFailure = new PennylaneNotConnectedError();
 
       const read = readerListingFailsWith(pennylaneFailure).read(
         document,

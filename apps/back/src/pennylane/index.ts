@@ -1,9 +1,17 @@
 /** Public API of the pennylane module: other modules import from here only. */
 export {
-  PENNYLANE_FAILURES,
-  PennylaneApiError,
-  type PennylaneFailure,
-} from './errors/pennylane-api.error.js';
+  PennylaneConflictError,
+  PennylaneError,
+  PennylaneForbiddenError,
+  PennylaneNotConnectedError,
+  PennylaneNotFoundError,
+  PennylaneRateLimitedError,
+  PennylaneRejectedError,
+  type PennylaneRejection,
+  PennylaneUnauthorizedError,
+  PennylaneUnavailableError,
+  PennylaneUnsupportedFileError,
+} from './errors/pennylane.error.js';
 export type { PennylaneAccountInfo } from './models/pennylane-account-info.js';
 export type { PennylaneFile } from './models/pennylane-file.js';
 export type { PennylaneInvoiceStatus } from './models/pennylane-invoice-status.js';

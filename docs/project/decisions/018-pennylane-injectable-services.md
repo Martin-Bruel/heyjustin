@@ -29,7 +29,7 @@ among several:
 - `PennylaneClient.request(companyId, …)` reads the company's token
   (`CompanyRepository`, decrypted) before the call: the one place where a
   token is resolved, where OAuth will refresh it. No token:
-  `PennylaneApiError('notConnected')`.
+  `PennylaneNotConnectedError`.
 - Their types live in `pennylane/models/` (one file per concept, the raw API
   bodies in `pennylane-api.types.ts`).
 - Tests: a fake per service; e2e tests replace `CompanyRepository` with the

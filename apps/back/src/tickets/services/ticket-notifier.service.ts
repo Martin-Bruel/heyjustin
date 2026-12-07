@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Logger } from '../../logging/index.js';
 import { MessagingGateway } from '../../messaging/index.js';
 import { type User, UserRepository } from '../../users/index.js';
-import { TicketRecipientUnavailableError } from '../errors/ticket-recipient-unavailable.error.js';
+import {
+  TicketUserMovedError,
+  TicketUserNotFoundError,
+} from '../errors/ticket-recipient-unavailable.error.js';
 import type { InvoiceDetails } from '../models/invoice-details.js';
 import type { Reaction } from '../models/reaction.js';
 import type { SourceMessage } from '../models/source-message.js';
@@ -59,9 +62,11 @@ export class TicketNotifierService {
         signal,
       );
     } catch (error) {
-      this.logger.failure('Processing indicator not shown', error, {
-        event: TICKET_LOG_EVENTS.processingNotShown,
-      });
+      this.logger.failure(
+        'Processing indicator not shown',
+        TICKET_LOG_EVENTS.processingNotShown,
+        error,
+      );
     }
   }
 
@@ -82,9 +87,11 @@ export class TicketNotifierService {
         replyToMessageId: ticket.source.messageId,
       });
     } catch (error) {
-      this.logger.failure('Issue not reported', error, {
-        event: TICKET_LOG_EVENTS.issueNotReported,
-      });
+      this.logger.failure(
+        'Issue not reported',
+        TICKET_LOG_EVENTS.issueNotReported,
+        error,
+      );
     }
   }
 
@@ -141,9 +148,11 @@ export class TicketNotifierService {
         replyToMessageId: source.messageId,
       });
     } catch (error) {
-      this.logger.failure('Reply not sent', error, {
-        event: TICKET_LOG_EVENTS.replyNotSent,
-      });
+      this.logger.failure(
+        'Reply not sent',
+        TICKET_LOG_EVENTS.replyNotSent,
+        error,
+      );
     }
   }
 
@@ -164,24 +173,20 @@ export class TicketNotifierService {
         replyToMessageId: source.messageId,
       });
     } catch (error) {
-      this.logger.failure('Reply not sent', error, {
-        event: TICKET_LOG_EVENTS.replyNotSent,
-      });
+      this.logger.failure(
+        'Reply not sent',
+        TICKET_LOG_EVENTS.replyNotSent,
+        error,
+      );
     }
   }
 
   private async recipientOf(ticket: Ticket): Promise<string> {
     const user = await this.userRepository.findById(ticket.userId);
-    if (!user) {
-      throw new TicketRecipientUnavailableError(ticket.id, 'user not found');
-    }
+    if (!user) throw new TicketUserNotFoundError();
     // a user has one channel: if it changed, the original message is out of reach
-    if (user.channel !== ticket.source.channel) {
-      throw new TicketRecipientUnavailableError(
-        ticket.id,
-        `user moved from ${ticket.source.channel} to ${user.channel}`,
-      );
-    }
+    if (user.channel !== ticket.source.channel)
+      throw new TicketUserMovedError();
     return user.externalId;
   }
 }

@@ -9,10 +9,17 @@ import {
   TimeoutPolicy,
 } from '@nestjs/resilience';
 import {
-  type PennylaneErrorDetails,
-  PennylaneApiError,
-  type PennylaneFailure,
-} from './errors/pennylane-api.error.js';
+  PennylaneConflictError,
+  PennylaneError,
+  PennylaneForbiddenError,
+  PennylaneNotConnectedError,
+  PennylaneNotFoundError,
+  PennylaneRateLimitedError,
+  PennylaneRejectedError,
+  type PennylaneRejection,
+  PennylaneUnauthorizedError,
+  PennylaneUnavailableError,
+} from './errors/pennylane.error.js';
 import { PENNYLANE_LOG_EVENTS } from './pennylane-log-events.js';
 import { type PennylaneConfig, pennylaneConfig } from './pennylane.config.js';
 import { CompanyRepository } from '../companies/index.js';
@@ -71,7 +78,8 @@ export class PennylaneClient {
       name: 'pennylane retry',
       attempts: MAX_ATTEMPTS,
       retryIf: (error) =>
-        error instanceof PennylaneApiError && error.context.retryable === true,
+        error instanceof PennylaneRateLimitedError ||
+        (error instanceof PennylaneConflictError && error.retryable),
       backoff: (attempt, error) => {
         const waitMs = waitMsBeforeRetry(attempt, error);
         this.logRetry(attempt, error, waitMs);
@@ -82,7 +90,7 @@ export class PennylaneClient {
       name: 'pennylane',
       recordIf: (error) =>
         error instanceof ResilienceTimeoutError ||
-        (error instanceof PennylaneApiError && error.failure === 'unavailable'),
+        error instanceof PennylaneUnavailableError,
     }),
     new TimeoutPolicy({ name: 'pennylane timeout', timeout: TIMEOUT_MS }),
   );
@@ -125,7 +133,7 @@ export class PennylaneClient {
    */
   private async tokenOf(companyId: string): Promise<string> {
     const token = await this.companyRepository.findPennylaneToken(companyId);
-    if (!token) throw new PennylaneApiError('notConnected', {});
+    if (!token) throw new PennylaneNotConnectedError();
     return token;
   }
 
@@ -142,15 +150,10 @@ export class PennylaneClient {
         { source: `${method} ${path}` },
       );
     } catch (error) {
-      if (error instanceof PennylaneApiError) throw error;
+      if (error instanceof PennylaneError) throw error;
       // a timeout, or the breaker open: Pennylane is not answering
-      if (error instanceof ResilienceError) {
-        throw new PennylaneApiError('unavailable', {
-          method,
-          path,
-          cause: error,
-        });
-      }
+      if (error instanceof ResilienceError)
+        throw new PennylaneUnavailableError();
       throw error;
     }
   }
@@ -160,7 +163,7 @@ export class PennylaneClient {
     return ms;
   }
 
-  /** One attempt: the response, or a PennylaneApiError. */
+  /** One attempt: the response, or a PennylaneError. */
   private async send<T>(
     token: string,
     request: PennylaneRequest,
@@ -187,11 +190,11 @@ export class PennylaneClient {
             : JSON.stringify(request.json),
         signal,
       });
-    } catch (cause) {
+    } catch {
       // the timeout's own error: let the policy report it
       if (signal.aborted) throw signal.reason;
       // network error: the request may have been processed
-      throw new PennylaneApiError('unavailable', { method, path, cause });
+      throw new PennylaneUnavailableError();
     }
     // the path only: the query can hold a supplier name
     this.logger.debug('Pennylane request', {
@@ -202,34 +205,38 @@ export class PennylaneClient {
       attempt,
       durationMs: Date.now() - startedAt,
     });
+    const { status } = response;
     if (response.ok) {
-      return (response.status === 204 ? undefined : await response.json()) as T;
+      return (status === 204 ? undefined : await response.json()) as T;
     }
-    const failure = failureOfStatus(response.status);
-    const retryable =
-      failure === 'rateLimited' ||
-      (failure === 'conflict' && request.retryOnConflict === true);
-    throw new PennylaneApiError(failure, {
-      method,
-      path,
-      status: response.status,
-      details: errorDetailsOf(await response.text().catch(() => '')),
-      retryAfterMs:
-        failure === 'rateLimited' ? retryAfterOf(response) : undefined,
-      retryable,
-    });
+    switch (true) {
+      case status === 401:
+        throw new PennylaneUnauthorizedError();
+      case status === 403:
+        throw new PennylaneForbiddenError();
+      case status === 404:
+        throw new PennylaneNotFoundError();
+      // a file not processed yet: retried only when the request asked for it
+      case status === 409:
+        throw new PennylaneConflictError(request.retryOnConflict === true);
+      // retried after the wait Pennylane asks for
+      case status === 429:
+        throw new PennylaneRateLimitedError(retryAfterOf(response));
+      // not retried: the write may have happened
+      case status >= 500:
+        throw new PennylaneUnavailableError();
+      // our request is wrong: Pennylane's reason, for the logs
+      default:
+        throw new PennylaneRejectedError(
+          rejectionOf(await response.text().catch(() => '')),
+        );
+    }
   }
 
   private logRetry(attempt: number, error: unknown, waitMs: number): void {
     this.logger.warn('Pennylane request retried', {
       event: PENNYLANE_LOG_EVENTS.retried,
-      ...(error instanceof PennylaneApiError
-        ? {
-            method: error.context.method,
-            path: error.context.path,
-            status: error.status,
-          }
-        : {}),
+      ...(error instanceof PennylaneError ? { error: error.toLog() } : {}),
       attempt,
       waitMs,
     });
@@ -259,26 +266,16 @@ function retryAfterOf(response: Response): number | undefined {
 
 /** A 429's retry-after (or 5 s); for a 409 "not ready", 2, 4 then 8 s. */
 function waitMsBeforeRetry(attempt: number, error: unknown): number {
-  return error instanceof PennylaneApiError && error.failure === 'rateLimited'
-    ? (error.context.retryAfterMs ?? DEFAULT_RATE_LIMIT_WAIT_MS)
+  return error instanceof PennylaneRateLimitedError
+    ? (error.retryAfterMs ?? DEFAULT_RATE_LIMIT_WAIT_MS)
     : (CONFLICT_WAIT_MS[attempt - 1] ?? CONFLICT_WAIT_MS.at(-1)!);
-}
-
-function failureOfStatus(status: number): PennylaneFailure {
-  if (status === 401) return 'unauthorized';
-  if (status === 403) return 'forbidden';
-  if (status === 404) return 'notFound';
-  if (status === 409) return 'conflict';
-  if (status === 429) return 'rateLimited';
-  if (status >= 500) return 'unavailable';
-  return 'rejected';
 }
 
 /**
  * Pennylane's error body, allow-listed: `{error}`, or `{message, code,
  * field}` for validation errors. Never `payload` (the value we sent).
  */
-function errorDetailsOf(body: string): PennylaneErrorDetails | undefined {
+function rejectionOf(body: string): PennylaneRejection | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -289,12 +286,12 @@ function errorDetailsOf(body: string): PennylaneErrorDetails | undefined {
   const source = parsed as Record<string, unknown>;
   const text = (value: unknown, max = MAX_LOGGED_MESSAGE) =>
     typeof value === 'string' ? value.slice(0, max) : undefined;
-  const details: PennylaneErrorDetails = {
+  const rejection: PennylaneRejection = {
     code: text(source.code),
     field: text(source.field),
     message: text(source.message) ?? text(source.error),
   };
-  return (details.code ?? details.field ?? details.message)
-    ? details
+  return (rejection.code ?? rejection.field ?? rejection.message)
+    ? rejection
     : undefined;
 }

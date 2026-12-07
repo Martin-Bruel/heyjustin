@@ -37,8 +37,8 @@ objects already keeps infrastructure types out of the services.
   async context (implicit: a job looping over tenants can call with the
   wrong one).
 - Presentation of a concept for an external system (message texts, emoji,
-  button ids) lives in one service/file (`TicketNotifierService` +
-  `ticket-messages.ts`), not spread over the flows. A format written in one
+  button ids) lives in one service and one folder (`TicketNotifierService` +
+  `tickets/messages/`), not spread over the flows. A format written in one
   place and read back in another (a button id) is one object that does
   both (`ValidationButton`: `id` and `fromId`).
 

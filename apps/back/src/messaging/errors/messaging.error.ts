@@ -1,4 +1,4 @@
-import type { LoggableError } from '../../logging/index.js';
+import type { ErrorLog, LoggableError } from '../../logging/index.js';
 import type { Channel } from '../channel.js';
 
 /**
@@ -16,9 +16,12 @@ export abstract class MessagingError extends Error implements LoggableError {
     this.name = new.target.name;
   }
 
-  /** The class name (`DiscordUnreachableError`): which app, and why. */
-  toLogFields() {
-    return { failure: this.name, channel: this.channel };
+  toLog(): ErrorLog {
+    return {
+      name: this.name,
+      message: this.message,
+      payload: { channel: this.channel },
+    };
   }
 }
 

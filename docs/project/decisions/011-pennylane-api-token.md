@@ -41,9 +41,10 @@ serves several companies.
   invoice import (the uploaded file is not processed yet). Never a 5xx or a
   timeout: the write may have happened. The import sends
   `external_reference = ticket id`.
-- **Errors** have fixed reasons (`PENNYLANE_FAILURES`); Pennylane's `code`,
-  `field` and `message` are kept for logs, never its `payload` (it echoes
-  the values sent) nor the token.
+- **Errors** have fixed reasons (one `PennylaneError` class each since
+  2026-12-04, [024](024-typed-messaging-errors.md)); Pennylane's `code`,
+  `field` and `message` are kept for logs (`PennylaneRejectedError`), never
+  its `payload` (it echoes the values sent) nor the token.
 - **VAT**: the extraction now keeps the printed rate (basis points, 2000 =
   20%). French rates map to `FR_200`, `FR_100`, `FR_85`, `FR_55`, `FR_21`,
   0% to `exempt`. Any other rate (a receipt from abroad) or no printed rate:

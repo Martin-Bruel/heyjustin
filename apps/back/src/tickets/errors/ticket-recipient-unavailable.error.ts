@@ -1,23 +1,36 @@
-import type { LoggableError } from '../../logging/index.js';
+import type { ErrorLog, LoggableError } from '../../logging/index.js';
 
 /**
  * The ticket's user cannot be reached on the channel the ticket came from:
- * gone, or moved to another channel. A known failure (`toLogFields`).
+ * one class per case below. An expected failure: the class says which.
  */
-export class TicketRecipientUnavailableError
+export abstract class TicketRecipientUnavailableError
   extends Error
   implements LoggableError
 {
-  constructor(
-    ticketId: string,
-    /** a fixed text: no personal data */
-    readonly reason: string,
-  ) {
-    super(`Cannot notify the user of ticket ${ticketId}: ${reason}`);
-    this.name = 'TicketRecipientUnavailableError';
+  protected constructor(message: string) {
+    super(message);
+    this.name = new.target.name;
   }
 
-  toLogFields() {
-    return { failure: 'recipientUnavailable', reason: this.reason };
+  toLog(): ErrorLog {
+    return { name: this.name, message: this.message };
+  }
+}
+
+/** The ticket's user no longer exists. */
+export class TicketUserNotFoundError extends TicketRecipientUnavailableError {
+  constructor() {
+    super("The ticket's user no longer exists");
+  }
+}
+
+/**
+ * The ticket's user moved to another channel (a user has one, decision
+ * 002): the message the ticket came from is out of reach.
+ */
+export class TicketUserMovedError extends TicketRecipientUnavailableError {
+  constructor() {
+    super("The ticket's user moved to another messaging channel");
   }
 }

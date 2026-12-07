@@ -14,7 +14,10 @@ Logs are meant to be queried (Loki/Grafana), not read line by line.
 - Nest's `ConsoleLogger` does both: `json: true` + `flattenParams: true`
   (params at the root, not under `params`), and `redact` in both formats.
   Extend it once (`AppLogger`) and set it with `app.useLogger()`; classes
-  keep `private readonly logger = new Logger(MyClass.name)`.
+  keep `private readonly logger = new Logger(MyClass.name)`, with the app's
+  `Logger` (the logging module's: Nest's plus `failure`), never Nest's own
+  (an oxlint rule, `no-restricted-imports`, refuses it). Its output is set on
+  Nest's `Logger`: never call the static `overrideLogger` on the subclass.
 - Map Nest's `log` level to `info` in the JSON (Loki and Grafana expect it).
 - Threshold from the environment: `NEST_LOG_LEVEL=">=log"` in production,
   `">=debug"` locally, `error` in tests.
@@ -91,3 +94,10 @@ every log automatically, through a context that follows the flow across
   `logger.error('Message handler failed', error, { event })`.
 - Do not log and rethrow at every layer: one error, one log. The context
   fields already say where it happened.
+- An expected failure of an external system is an error class with fixed
+  reasons and a `toLog()` returning `{ name, message, payload? }` (a
+  `LoggableError`: no personal data, never the system's own text). Where the
+  flow goes on after a failure, log it with
+  `this.logger.failure(message, event, error, payload?)`: a `LoggableError`
+  is a warning with `error: { name, message, payload }`, anything else an
+  incident (`error`, with the stack); `payload` says where the flow was.

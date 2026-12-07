@@ -1,7 +1,7 @@
 import { Logger } from '../../logging/index.js';
 import {
-  PennylaneApiError,
   type PennylaneTransaction,
+  PennylaneUnavailableError,
 } from '../../pennylane/index.js';
 import { InvoiceDetails } from '../models/invoice-details.js';
 import { PennylaneInfo } from '../models/pennylane-info.js';
@@ -438,11 +438,7 @@ describe('MatchTicketsService', () => {
 
   it('keeps the tickets for the next run when Pennylane fails', async () => {
     const { match, status } = await setup([pendingTicket('t1')], {
-      transactionsError: new PennylaneApiError('unavailable', {
-        method: 'GET',
-        path: '/transactions',
-        status: 503,
-      }),
+      transactionsError: new PennylaneUnavailableError(),
     });
 
     await expect(match()).resolves.toBeUndefined();

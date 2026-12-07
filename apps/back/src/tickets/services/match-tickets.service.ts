@@ -75,10 +75,12 @@ export class MatchTicketsService {
       await this.recordOutOfScope(outOfScope);
       await this.matchAwaitingTickets(companyId, awaitingMatch);
     } catch (error) {
-      this.logger.failure('Bank matching failed, retried next run', error, {
-        event: TICKET_LOG_EVENTS.matchFailed,
-        companyId,
-      });
+      this.logger.failure(
+        'Bank matching failed, retried next run',
+        TICKET_LOG_EVENTS.matchFailed,
+        error,
+        { companyId },
+      );
     } finally {
       this.companiesBeingMatched.delete(companyId);
     }

@@ -6,7 +6,7 @@ import {
   DocumentReaderService,
 } from '../../ai/index.js';
 import {
-  PennylaneApiError,
+  PennylaneError,
   type PennylaneSupplier,
   PennylaneSuppliersService,
 } from '../../pennylane/index.js';
@@ -55,7 +55,7 @@ export class ReceiptReaderService {
     const startedAt = Date.now();
     try {
       // the company's suppliers, to find the one that issued the receipt (not
-      // connected, Pennylane down: a PennylaneApiError). Once: identifiers
+      // connected, Pennylane down: a PennylaneError). Once: identifiers
       // normalized like the printed ones (every comparison below is an
       // equality), oldest first: Pennylane ids grow with time, and among
       // duplicates the oldest wins
@@ -101,7 +101,7 @@ export class ReceiptReaderService {
       return finalExtraction;
     } catch (error) {
       if (
-        error instanceof PennylaneApiError ||
+        error instanceof PennylaneError ||
         error instanceof DocumentReadError ||
         error instanceof ReceiptRejectedError
       ) {
@@ -109,7 +109,7 @@ export class ReceiptReaderService {
           event: RECEIPTS_LOG_EVENTS.readingFailed,
           durationMs: Date.now() - startedAt,
           reason: error.message,
-          ...(error instanceof PennylaneApiError ? error.toLogFields() : {}),
+          ...(error instanceof PennylaneError ? { error: error.toLog() } : {}),
         });
         throw new ReceiptReadingError(error.message, { cause: error });
       }

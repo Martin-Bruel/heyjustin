@@ -3,7 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { CompanyRepository } from '../../src/companies/index.js';
 import {
   PennylaneAccountService,
-  PennylaneApiError,
+  PennylaneRejectedError,
   PennylaneInvoicesService,
   PennylaneModule,
   PennylaneSuppliersService,
@@ -207,8 +207,7 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
     const second = importInvoice('duplicate-2', { externalReference });
 
     // what ImportTicketService relies on to find the first one back
-    await expect(second).rejects.toBeInstanceOf(PennylaneApiError);
-    await expect(second).rejects.toMatchObject({ failure: 'rejected' });
+    await expect(second).rejects.toBeInstanceOf(PennylaneRejectedError);
   });
 
   /**

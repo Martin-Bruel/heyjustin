@@ -46,9 +46,11 @@ export class SendSummaryService {
         since,
       );
     } catch (error) {
-      this.logger.failure('Summary not sent', error, {
-        event: TICKET_LOG_EVENTS.summaryNotSent,
-      });
+      this.logger.failure(
+        'Summary not sent',
+        TICKET_LOG_EVENTS.summaryNotSent,
+        error,
+      );
       return;
     }
     // told: the next summary starts here

@@ -1,6 +1,16 @@
 import { Logger } from '../logging/index.js';
-import { ResilienceTimeoutError } from '@nestjs/resilience';
-import { PennylaneApiError } from './errors/pennylane-api.error.js';
+import {
+  PennylaneConflictError,
+  PennylaneError,
+  PennylaneForbiddenError,
+  PennylaneNotConnectedError,
+  PennylaneNotFoundError,
+  PennylaneRateLimitedError,
+  PennylaneRejectedError,
+  PennylaneUnauthorizedError,
+  PennylaneUnavailableError,
+  PennylaneUnsupportedFileError,
+} from './errors/pennylane.error.js';
 import { PennylaneClient } from './pennylane.client.js';
 import { transformFrenchVatRateToPennylaneVatRate } from './models/pennylane-vat-rate.js';
 import type { CompanyRepository } from '../companies/index.js';
@@ -68,14 +78,12 @@ const json = (status: number, body: unknown, headers?: HeadersInit) =>
 const page = <T>(items: T[], next_cursor: string | null = null) =>
   json(200, { items, has_more: next_cursor !== null, next_cursor });
 
-async function failureOf(
-  promise: Promise<unknown>,
-): Promise<PennylaneApiError> {
+async function failureOf(promise: Promise<unknown>): Promise<PennylaneError> {
   try {
     await promise;
   } catch (error) {
-    expect(error).toBeInstanceOf(PennylaneApiError);
-    return error as PennylaneApiError;
+    expect(error).toBeInstanceOf(PennylaneError);
+    return error as PennylaneError;
   }
   throw new Error('expected a failure');
 }
@@ -102,9 +110,9 @@ describe('Pennylane', () => {
       });
 
       expect(sent[0].headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
-      await expect(notConnected).rejects.toMatchObject({
-        failure: 'notConnected',
-      });
+      await expect(notConnected).rejects.toBeInstanceOf(
+        PennylaneNotConnectedError,
+      );
       expect(sent).toHaveLength(1);
     });
 
@@ -162,7 +170,7 @@ describe('Pennylane', () => {
       const error = await failureOf(
         client.request(COMPANY_ID, { method: 'GET', path: '/me' }),
       );
-      expect(error.failure).toBe('rateLimited');
+      expect(error).toBeInstanceOf(PennylaneRateLimitedError);
     });
 
     it('does not retry a 5xx: the write may have happened', async () => {
@@ -175,23 +183,23 @@ describe('Pennylane', () => {
           json: {},
         }),
       );
-      expect(error.failure).toBe('unavailable');
+      expect(error).toBeInstanceOf(PennylaneUnavailableError);
       expect(sent).toHaveLength(1);
     });
 
     it.each([
-      [401, 'unauthorized'],
-      [403, 'forbidden'],
-      [404, 'notFound'],
-      [409, 'conflict'],
-      [422, 'rejected'],
-    ] as const)('maps HTTP %s to %s', async (status, failure) => {
+      [401, PennylaneUnauthorizedError],
+      [403, PennylaneForbiddenError],
+      [404, PennylaneNotFoundError],
+      [409, PennylaneConflictError],
+      [422, PennylaneRejectedError],
+    ])('maps HTTP %s to its error', async (status, errorClass) => {
       const { client } = fakePennylane(json(status, { error: 'x', status }));
 
       const error = await failureOf(
         client.request(COMPANY_ID, { method: 'GET', path: '/me' }),
       );
-      expect(error.failure).toBe(failure);
+      expect(error).toBeInstanceOf(errorClass);
     });
 
     it('keeps the code and field of a validation error, never the payload or the token', async () => {
@@ -208,18 +216,16 @@ describe('Pennylane', () => {
         client.request(COMPANY_ID, { method: 'POST', path: '/x', json: {} }),
       );
 
-      expect(error.toLogFields()).toEqual({
-        failure: 'rejected',
-        method: 'POST',
-        path: '/x',
-        status: 400,
-        code: 'NotEnumInclude',
-        field: 'invoice_lines.0.vat_rate',
-        message: 'Invalid value',
+      expect(error.toLog()).toEqual({
+        name: 'PennylaneRejectedError',
+        message: 'Pennylane rejected the request',
+        payload: {
+          code: 'NotEnumInclude',
+          field: 'invoice_lines.0.vat_rate',
+          message: 'Invalid value',
+        },
       });
-      expect(JSON.stringify(error.toLogFields())).not.toMatch(
-        /Acme|company-token/,
-      );
+      expect(JSON.stringify(error.toLog())).not.toMatch(/Acme|company-token/);
       expect(error.message).toBe('Pennylane rejected the request');
     });
 
@@ -235,7 +241,7 @@ describe('Pennylane', () => {
       const error = await failureOf(
         client.request(COMPANY_ID, { method: 'GET', path: '/me' }),
       );
-      expect(error.failure).toBe('unavailable');
+      expect(error).toBeInstanceOf(PennylaneUnavailableError);
     });
 
     it('stops calling Pennylane while it keeps failing (circuit breaker)', async () => {
@@ -248,7 +254,7 @@ describe('Pennylane', () => {
       for (let call = 0; call < 10; call++) await failureOf(get());
       const error = await failureOf(get());
 
-      expect(error.failure).toBe('unavailable');
+      expect(error).toBeInstanceOf(PennylaneUnavailableError);
       expect(sent).toHaveLength(10); // the 11th call never left
     });
 
@@ -261,7 +267,7 @@ describe('Pennylane', () => {
         const error = await failureOf(
           client.request(COMPANY_ID, { method: 'GET', path: '/me' }),
         );
-        expect(error.failure).toBe('unauthorized');
+        expect(error).toBeInstanceOf(PennylaneUnauthorizedError);
       }
       expect(sent).toHaveLength(11);
     });
@@ -289,8 +295,7 @@ describe('Pennylane', () => {
         await vi.advanceTimersByTimeAsync(30_000);
         const error = await pending;
 
-        expect(error.failure).toBe('unavailable');
-        expect(error.cause).toBeInstanceOf(ResilienceTimeoutError);
+        expect(error).toBeInstanceOf(PennylaneUnavailableError);
       } finally {
         vi.useRealTimers();
       }
@@ -397,7 +402,7 @@ describe('Pennylane', () => {
           filename: 'IMG_1.HEIC',
         }),
       );
-      expect(error.failure).toBe('unsupportedFile');
+      expect(error).toBeInstanceOf(PennylaneUnsupportedFileError);
       expect(sent).toHaveLength(0);
     });
 

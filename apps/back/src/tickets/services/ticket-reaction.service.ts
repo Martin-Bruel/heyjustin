@@ -29,10 +29,12 @@ export class TicketReactionService {
     try {
       await this.ticketNotifierService.showReaction(ticket, reaction);
     } catch (error) {
-      this.logger.failure('Reaction not updated', error, {
-        event: TICKET_LOG_EVENTS.reactionNotUpdated,
-        ticketId: ticket.id,
-      });
+      this.logger.failure(
+        'Reaction not updated',
+        TICKET_LOG_EVENTS.reactionNotUpdated,
+        error,
+        { ticketId: ticket.id },
+      );
       return;
     }
     await this.recordDisplayedReaction(ticket, reaction);

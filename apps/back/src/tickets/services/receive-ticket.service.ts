@@ -119,9 +119,11 @@ export class ReceiveTicketService {
           state.invoiceDetails,
         );
       } catch (error) {
-        this.logger.failure('Recap not sent', error, {
-          event: TICKET_LOG_EVENTS.recapNotSent,
-        });
+        this.logger.failure(
+          'Recap not sent',
+          TICKET_LOG_EVENTS.recapNotSent,
+          error,
+        );
         // without a recap the ticket could never be answered
         ticket.fail(RECAP_NOT_SENT);
         await this.ticketRepository.save(ticket);

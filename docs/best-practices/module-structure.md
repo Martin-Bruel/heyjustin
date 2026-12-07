@@ -19,10 +19,17 @@ src/<module>/
 ├── repositories/   # persistence (+ row mappers)
 ├── models/         # entities, value objects, state machines
 ├── errors/         # business errors of the module
+├── messages/       # texts sent to users, one file per message
 ├── utils/          # pure functions and the constants they use, one subject per file
 ├── index.ts        # public API
 └── <module>.module.ts
 ```
+
+`messages/` holds what users read, one `<message>.message.ts` per message
+(`recap.message.ts`, `summary.message.ts`), plus what they share (the value
+formats, `format.ts`). Pure functions from the module's models to text: the
+service that sends them (a notifier) stays in `services/`. Not a module of
+its own: it reads the module's models, which would make a cycle.
 
 `utils/` holds the pure functions of one subject and their constants (no
 I/O, no state, no Nest provider), pulled out of the service that uses them so

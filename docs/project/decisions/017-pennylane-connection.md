@@ -16,7 +16,7 @@ caller.
   (through `companies`) and returns a `PennylaneConnection`: `account`,
   `suppliers`, `invoices`, `transactions`, bound to that token. Their methods
   take no token.
-- No token: `PennylaneApiError('notConnected')`, handled like any Pennylane
+- No token: `PennylaneNotConnectedError`, handled like any Pennylane
   failure (the ticket fails with "Pennylane is not connected for this
   company").
 - The place where a token is resolved: OAuth's refresh will go in

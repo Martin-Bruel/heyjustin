@@ -1,6 +1,9 @@
 import { Logger } from '../../logging/index.js';
 import { MessagingGateway } from '../../messaging/index.js';
-import { PennylaneApiError } from '../../pennylane/index.js';
+import {
+  PennylaneRejectedError,
+  PennylaneUnavailableError,
+} from '../../pennylane/index.js';
 import {
   InvoiceDetails,
   type InvoiceSupplier,
@@ -101,9 +104,6 @@ async function setup(
     stored: () => tickets.stored('t1')!,
   };
 }
-
-const unavailable = (path: string) =>
-  new PennylaneApiError('unavailable', { method: 'POST', path, status: 503 });
 
 // --- Tests ---
 
@@ -246,7 +246,7 @@ describe('ValidationAnswerService', () => {
   it('fails the ticket when Pennylane is down, keeping the supplier created', async () => {
     const { service, stored, discord, pennylaneFake } = await setup(
       invoiceDetailsWith(newSupplier),
-      { uploadError: unavailable('/file_attachments') },
+      { uploadError: new PennylaneUnavailableError() },
     );
 
     await service.answer(alice, 'validate', 't1');
@@ -263,11 +263,7 @@ describe('ValidationAnswerService', () => {
 
   it('fails when Pennylane rejects the import (e.g. imported already)', async () => {
     const { service, stored } = await setup(invoiceDetailsWith(), {
-      importError: new PennylaneApiError('rejected', {
-        method: 'POST',
-        path: '/supplier_invoices/import',
-        status: 422,
-      }),
+      importError: new PennylaneRejectedError(),
     });
 
     await service.answer(alice, 'validate', 't1');

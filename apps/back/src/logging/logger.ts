@@ -2,19 +2,28 @@
 // oxlint-disable-next-line no-restricted-imports
 import { Logger as NestLogger } from '@nestjs/common';
 
+/** What an error says in a log: safe, with no personal data. */
+export interface ErrorLog {
+  /** the class name (`DiscordUnreachableError`): what failed */
+  name: string;
+  /** a fixed text */
+  message: string;
+  /** what the error adds, e.g. the channel, or Pennylane's reason */
+  payload?: Record<string, unknown>;
+}
+
 /**
- * An error that says what failed in fields safe to log, with no personal
- * data (`PennylaneApiError`, `MessagingError`…). Only errors the code expects
- * implement it (an app down, a user unreachable): a bug never does.
+ * An error the code expects (an app down, a user unreachable), which says
+ * what failed in its log. A bug never implements it.
  */
 export interface LoggableError extends Error {
-  toLogFields(): Record<string, unknown>;
+  toLog(): ErrorLog;
 }
 
 export function isLoggableError(error: unknown): error is LoggableError {
   return (
     error instanceof Error &&
-    typeof (error as Partial<LoggableError>).toLogFields === 'function'
+    typeof (error as Partial<LoggableError>).toLog === 'function'
   );
 }
 
@@ -27,18 +36,20 @@ export function isLoggableError(error: unknown): error is LoggableError {
 export class Logger extends NestLogger {
   /**
    * A failure the flow goes on after: a LoggableError (expected) as a
-   * warning with its fields, anything else as an incident (an error log,
-   * with its stack).
+   * warning with what it says (`error`), anything else as an incident (an
+   * error log, with its stack). `payload`: where the flow was (a ticket id,
+   * a duration…).
    */
   failure(
     message: string,
+    event: string,
     error: unknown,
-    fields: { event: string } & Record<string, unknown>,
+    payload: Record<string, unknown> = {},
   ): void {
     if (isLoggableError(error)) {
-      this.warn(message, { ...fields, ...error.toLogFields() });
+      this.warn(message, { event, error: error.toLog(), ...payload });
     } else {
-      this.error(message, error, fields);
+      this.error(message, error, { event, ...payload });
     }
   }
 }

@@ -3,7 +3,10 @@ import { Logger } from '../../logging/index.js';
 import { SourceMessage } from '../models/source-message.js';
 import type { MessagingGateway } from '../../messaging/index.js';
 import type { User, UserRepository } from '../../users/index.js';
-import { TicketRecipientUnavailableError } from '../errors/ticket-recipient-unavailable.error.js';
+import {
+  TicketUserMovedError,
+  TicketUserNotFoundError,
+} from '../errors/ticket-recipient-unavailable.error.js';
 import { Ticket } from '../models/ticket.js';
 import { TicketNotifierService } from './ticket-notifier.service.js';
 
@@ -55,7 +58,7 @@ describe('TicketNotifierService', () => {
     });
 
     await expect(notifier.showReaction(ticket, 'IMPORTED')).rejects.toThrow(
-      TicketRecipientUnavailableError,
+      TicketUserMovedError,
     );
     expect(reactions).toEqual([]);
   });
@@ -64,7 +67,7 @@ describe('TicketNotifierService', () => {
     const { notifier } = notifierFor(null);
 
     await expect(notifier.showReaction(ticket, 'IMPORTED')).rejects.toThrow(
-      /user not found/,
+      TicketUserNotFoundError,
     );
   });
 
@@ -97,13 +100,14 @@ describe('TicketNotifierService', () => {
     ).resolves.toBe(undefined);
     // a known failure of the app: a warning that says what failed
     expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn).toHaveBeenCalledWith(
-      'Reply not sent',
-      expect.objectContaining({
-        failure: 'MessagingUnavailableError',
-        channel: 'DISCORD',
-      }),
-    );
+    expect(warn).toHaveBeenCalledWith('Reply not sent', {
+      event: 'ticket.reply.not_sent',
+      error: {
+        name: 'MessagingUnavailableError',
+        message: 'Messaging app unavailable',
+        payload: { channel: 'DISCORD' },
+      },
+    });
     warn.mockRestore();
   });
 

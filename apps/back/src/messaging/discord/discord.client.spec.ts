@@ -107,9 +107,10 @@ describe('DiscordClient errors', () => {
         ),
       ).catch((error: unknown) => error)) as DiscordUnreachableError;
 
-      expect(failure.toLogFields()).toEqual({
-        failure: 'DiscordUnreachableError',
-        channel: 'DISCORD',
+      expect(failure.toLog()).toEqual({
+        name: 'DiscordUnreachableError',
+        message: 'User unreachable on the messaging app',
+        payload: { channel: 'DISCORD' },
       });
       expect(failure.message).not.toContain('Discord says');
     });

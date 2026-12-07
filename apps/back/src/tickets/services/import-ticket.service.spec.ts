@@ -1,6 +1,9 @@
 import { Logger } from '../../logging/index.js';
 import { MessagingGateway } from '../../messaging/index.js';
-import { PennylaneApiError } from '../../pennylane/index.js';
+import {
+  PennylaneRejectedError,
+  PennylaneUnavailableError,
+} from '../../pennylane/index.js';
 import type { User } from '../../users/index.js';
 import { TicketFileNotFoundError } from '../errors/ticket-file-not-found.error.js';
 import { UnexpectedTicketStatusError } from '../errors/unexpected-ticket-status.error.js';
@@ -97,9 +100,6 @@ async function setup(
   };
 }
 
-const unavailable = (path: string) =>
-  new PennylaneApiError('unavailable', { method: 'POST', path, status: 503 });
-
 // --- Tests ---
 
 describe('ImportTicketService', () => {
@@ -160,7 +160,7 @@ describe('ImportTicketService', () => {
   describe('when Pennylane fails', () => {
     it("saves FAILED with Pennylane's issue, stops there and shows ❌", async () => {
       const warn = vi.spyOn(Logger.prototype, 'warn');
-      const uploadError = unavailable('/file_attachments');
+      const uploadError = new PennylaneUnavailableError();
       const { service, ticket, pennylane, discord, stored } = await setup(
         invoiceDetailsWith(),
         { uploadError },
@@ -182,11 +182,7 @@ describe('ImportTicketService', () => {
     });
 
     it('fails when Pennylane refuses the invoice (e.g. imported already)', async () => {
-      const importError = new PennylaneApiError('rejected', {
-        method: 'POST',
-        path: '/supplier_invoices/import',
-        status: 422,
-      });
+      const importError = new PennylaneRejectedError();
       const { service, ticket, stored } = await setup(invoiceDetailsWith(), {
         importError,
       });

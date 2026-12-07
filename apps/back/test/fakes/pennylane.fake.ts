@@ -1,6 +1,6 @@
 import {
   type NewPennylaneSupplier,
-  PennylaneApiError,
+  PennylaneError,
   type PennylaneInvoicesService,
   type PennylaneInvoiceStatus,
   type PennylaneSupplier,
@@ -8,6 +8,7 @@ import {
   type PennylaneTransaction,
   type PennylaneTransactionsService,
   type SupplierInvoiceImport,
+  PennylaneNotConnectedError,
 } from '../../src/pennylane/index.js';
 
 /**
@@ -20,8 +21,8 @@ export function fakePennylane(
     notConnected?: boolean;
     /** the company's suppliers, or the error listing them throws */
     suppliers?: PennylaneSupplier[] | Error;
-    importError?: PennylaneApiError;
-    uploadError?: PennylaneApiError;
+    importError?: PennylaneError;
+    uploadError?: PennylaneError;
     /** the bank transactions, any day */
     transactions?: PennylaneTransaction[];
     /** invoices matched already in Pennylane, by someone else */
@@ -29,7 +30,7 @@ export function fakePennylane(
     /** invoices deleted in Pennylane */
     deletedInvoices?: number[];
     /** makes the transactions lookup fail */
-    transactionsError?: PennylaneApiError;
+    transactionsError?: PennylaneError;
   } = {},
 ) {
   const created: NewPennylaneSupplier[] = [];
@@ -38,7 +39,7 @@ export function fakePennylane(
   const listedRanges: { from: Date; to: Date }[] = [];
   let uploads = 0;
   const checkConnected = () => {
-    if (options.notConnected) throw new PennylaneApiError('notConnected', {});
+    if (options.notConnected) throw new PennylaneNotConnectedError();
   };
   const isReconciled = (invoiceId: number) =>
     (options.reconciledElsewhere ?? []).includes(invoiceId) ||
