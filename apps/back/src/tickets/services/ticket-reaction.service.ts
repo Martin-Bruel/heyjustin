@@ -33,7 +33,6 @@ export class TicketReactionService {
         'Reaction not updated',
         TICKET_LOG_EVENTS.reactionNotUpdated,
         error,
-        { ticketId: ticket.id },
       );
       return;
     }
@@ -47,8 +46,7 @@ export class TicketReactionService {
   ): Promise<void> {
     ticket.markReactionAsDisplayed(reaction);
     await this.ticketRepository.save(ticket);
-    this.logger.debug('Reaction updated', {
-      event: TICKET_LOG_EVENTS.reactionUpdated,
+    this.logger.debug('Reaction updated', TICKET_LOG_EVENTS.reactionUpdated, {
       reaction,
     });
   }

@@ -1,46 +1,68 @@
 import type { ErrorLog, LoggableError } from '../../logging/index.js';
 
+/** Why a Pennylane call failed: one code per class below. */
+export const PENNYLANE_ERROR_CODES = [
+  'PENNYLANE_NOT_CONNECTED',
+  'PENNYLANE_UNAUTHORIZED',
+  'PENNYLANE_FORBIDDEN',
+  'PENNYLANE_NOT_FOUND',
+  'PENNYLANE_CONFLICT',
+  'PENNYLANE_REJECTED',
+  'PENNYLANE_RATE_LIMITED',
+  'PENNYLANE_UNAVAILABLE',
+  'PENNYLANE_UNSUPPORTED_FILE',
+] as const;
+
+export type PennylaneErrorCode = (typeof PENNYLANE_ERROR_CODES)[number];
+
 /**
  * A Pennylane call failed: one class per reason below. The class says what
- * failed, the caller's log what it asked. Fixed messages, with no data:
- * safe to store on a ticket and show to the user.
+ * failed, the caller's log what it asked. Its `code` is what a ticket
+ * stores (its text told to the user by the module that talks to them); its
+ * fixed message, with no data, is for the logs.
  */
 export abstract class PennylaneError extends Error implements LoggableError {
-  protected constructor(message: string) {
+  protected constructor(
+    message: string,
+    readonly code: PennylaneErrorCode,
+  ) {
     super(message);
     this.name = new.target.name;
   }
 
   toLog(): ErrorLog {
-    return { name: this.name, message: this.message };
+    return { name: this.name, message: this.message, code: this.code };
   }
 }
 
 /** The company has no Pennylane token: no call was made. */
 export class PennylaneNotConnectedError extends PennylaneError {
   constructor() {
-    super('Pennylane is not connected for this company');
+    super(
+      'Pennylane is not connected for this company',
+      'PENNYLANE_NOT_CONNECTED',
+    );
   }
 }
 
 /** 401: the token is wrong, revoked or expired (tokens can expire). */
 export class PennylaneUnauthorizedError extends PennylaneError {
   constructor() {
-    super('Pennylane token invalid or expired');
+    super('Pennylane token invalid or expired', 'PENNYLANE_UNAUTHORIZED');
   }
 }
 
 /** 403: the token lacks a scope (created read-only?). */
 export class PennylaneForbiddenError extends PennylaneError {
   constructor() {
-    super('Pennylane token lacks a permission');
+    super('Pennylane token lacks a permission', 'PENNYLANE_FORBIDDEN');
   }
 }
 
 /** 404 */
 export class PennylaneNotFoundError extends PennylaneError {
   constructor() {
-    super('Pennylane resource not found');
+    super('Pennylane resource not found', 'PENNYLANE_NOT_FOUND');
   }
 }
 
@@ -50,7 +72,7 @@ export class PennylaneConflictError extends PennylaneError {
     /** the request asked to retry it (`retryOnConflict`) */
     readonly retryable: boolean,
   ) {
-    super('Pennylane resource in conflict');
+    super('Pennylane resource in conflict', 'PENNYLANE_CONFLICT');
   }
 }
 
@@ -70,11 +92,11 @@ export interface PennylaneRejection {
 /** 400, 422: our request is wrong; Pennylane says why, for the logs. */
 export class PennylaneRejectedError extends PennylaneError {
   constructor(readonly rejection: PennylaneRejection = {}) {
-    super('Pennylane rejected the request');
+    super('Pennylane rejected the request', 'PENNYLANE_REJECTED');
   }
 
   override toLog(): ErrorLog {
-    return { ...super.toLog(), payload: { ...this.rejection } };
+    return { ...super.toLog(), details: { ...this.rejection } };
   }
 }
 
@@ -84,20 +106,20 @@ export class PennylaneRateLimitedError extends PennylaneError {
     /** the wait Pennylane asked for, in ms; the retry follows it */
     readonly retryAfterMs?: number,
   ) {
-    super('Pennylane rate limit exceeded');
+    super('Pennylane rate limit exceeded', 'PENNYLANE_RATE_LIMITED');
   }
 }
 
 /** 5xx, timeout, network, or calls paused by the circuit breaker. */
 export class PennylaneUnavailableError extends PennylaneError {
   constructor() {
-    super('Pennylane unavailable');
+    super('Pennylane unavailable', 'PENNYLANE_UNAVAILABLE');
   }
 }
 
 /** A file type Pennylane does not accept (e.g. HEIC): no call was made. */
 export class PennylaneUnsupportedFileError extends PennylaneError {
   constructor() {
-    super('File type not accepted by Pennylane');
+    super('File type not accepted by Pennylane', 'PENNYLANE_UNSUPPORTED_FILE');
   }
 }

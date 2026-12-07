@@ -11,7 +11,7 @@ import { toTicket, toTicketRow } from './ticket-row.mapper.js';
  * Stores and loads tickets. Takes and returns domain Tickets only: services
  * never see a Prisma type, the mapper converts the flat row to the state union.
  * Logs every status change it saves (`ticket.status.changed`, with the
- * issue of a FAILED or MANUAL ticket), so flows do not, and records when it
+ * error code of a FAILED or MANUAL ticket), so flows do not, and records when it
  * happened (`statusChangedAt`, for the summary).
  */
 @Injectable()
@@ -126,16 +126,15 @@ export class TicketRepository {
     return new TicketFile(row.mimeType, row.filename, Buffer.from(row.data));
   }
 
-  /** With the issue of a FAILED or MANUAL ticket: why it stopped there. */
+  /** With the error code of a FAILED or MANUAL ticket: why it stopped there. */
   private logStatusChange(from: Ticket['status'], ticket: Ticket): void {
     const { state } = ticket;
-    this.logger.log('Ticket status changed', {
-      event: TICKET_LOG_EVENTS.statusChanged,
+    this.logger.log('Ticket status changed', TICKET_LOG_EVENTS.statusChanged, {
       from,
       to: state.status,
-      issue:
+      errorCode:
         state.status === 'FAILED' || state.status === 'MANUAL'
-          ? state.issue
+          ? state.errorCode
           : undefined,
     });
   }

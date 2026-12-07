@@ -45,23 +45,22 @@ const failedTicket = () => {
     userId: 'u1',
     source: new SourceMessage('DISCORD', 'm1'),
   });
-  ticket.fail('unreadable');
+  ticket.fail('RECEIPT_UNREADABLE');
   return ticket;
 };
 
-const statusChange = (from: string, to: string, issue?: string) => ({
-  event: TICKET_LOG_EVENTS.statusChanged,
-  from,
-  to,
-  issue,
-});
+/** The arguments of the log of a status change, after its message. */
+const statusChange = (from: string, to: string, errorCode?: string) => [
+  TICKET_LOG_EVENTS.statusChanged,
+  { from, to, errorCode },
+];
 
 describe('TicketRepository', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('logs a status change it saves, with the issue of a FAILED ticket', async () => {
+  it('logs a status change it saves, with the error code of a FAILED ticket', async () => {
     const log = vi.spyOn(Logger.prototype, 'log');
     const repository = new TicketRepository(fakePrisma('RECEIVED').prisma);
 
@@ -69,7 +68,7 @@ describe('TicketRepository', () => {
 
     expect(log).toHaveBeenCalledWith(
       'Ticket status changed',
-      statusChange('RECEIVED', 'FAILED', 'unreadable'),
+      ...statusChange('RECEIVED', 'FAILED', 'RECEIPT_UNREADABLE'),
     );
   });
 
@@ -96,7 +95,7 @@ describe('TicketRepository', () => {
     expect(log).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith(
       'Ticket status changed',
-      statusChange('RECEIVED', 'FAILED', 'unreadable'),
+      ...statusChange('RECEIVED', 'FAILED', 'RECEIPT_UNREADABLE'),
     );
   });
 

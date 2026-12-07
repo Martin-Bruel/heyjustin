@@ -171,7 +171,7 @@ describe('ValidationAnswerService', () => {
 
     expect(stored().state).toMatchObject({
       status: 'FAILED',
-      issue: 'Could not import into Pennylane',
+      errorCode: 'TICKET_IMPORT_UNEXPECTED',
     });
     expect(pennylaneFake.created).toEqual([]);
     expect(pennylaneFake.uploads()).toBe(0);
@@ -254,7 +254,7 @@ describe('ValidationAnswerService', () => {
 
     expect(stored().state).toMatchObject({
       status: 'FAILED',
-      issue: 'Pennylane unavailable',
+      errorCode: 'PENNYLANE_UNAVAILABLE',
     });
     expect(pennylaneFake.created).toHaveLength(1);
     // ❌ only, no message (decision 023)
@@ -271,7 +271,7 @@ describe('ValidationAnswerService', () => {
 
     expect(stored().state).toMatchObject({
       status: 'FAILED',
-      issue: 'Pennylane rejected the request',
+      errorCode: 'PENNYLANE_REJECTED',
     });
   });
 });

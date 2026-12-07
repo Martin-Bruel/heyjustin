@@ -285,7 +285,7 @@ describe('ReceiptReaderService', () => {
     it('needs the printed name, even when the supplier exists', async () => {
       await expect(
         readWith({ supplierName: null, matchedSupplierId: 1 }),
-      ).rejects.toThrow(/supplier is missing/);
+      ).rejects.toMatchObject({ code: 'RECEIPT_MISSING_SUPPLIER' });
     });
   });
 
@@ -301,7 +301,7 @@ describe('ReceiptReaderService', () => {
         } as unknown as PennylaneSuppliersService,
       );
 
-    it('as a ReceiptReadingError with a reason safe to show', async () => {
+    it('as a ReceiptReadingError with a code safe to keep', async () => {
       const pennylaneFailure = new PennylaneNotConnectedError();
 
       const read = readerListingFailsWith(pennylaneFailure).read(
@@ -311,7 +311,7 @@ describe('ReceiptReaderService', () => {
 
       await expect(read).rejects.toBeInstanceOf(ReceiptReadingError);
       await expect(read).rejects.toMatchObject({
-        message: 'Pennylane is not connected for this company',
+        code: 'PENNYLANE_NOT_CONNECTED',
         cause: pennylaneFailure,
       });
     });
@@ -337,23 +337,23 @@ describe('ReceiptReaderService', () => {
       setup({ ...reading, ...overrides }).service.read(document, []);
 
     it.each([
-      [{ documentKind: 'credit_note' as const }, /credit notes and refunds/],
-      [{ totalAmount: -10 }, /credit notes and refunds/],
-      [{ documentKind: 'not_a_receipt' as const }, /not a receipt/],
-      [{ documentKind: 'unreadable' as const }, /not readable/],
-      [{ receiptCount: 2 }, /several receipts/],
-      [{ receiptCount: 0 }, /not readable/],
-      [{ vatRates: [5.5, 20] }, /several VAT rates/],
-      [{ vatRates: [] }, /no VAT rate/],
-      [{ vatRates: [19] }, /only French VAT rates/],
-      [{ totalAmount: 0, vatAmount: 0 }, /total is zero/],
-      [{ totalAmount: 10, vatAmount: 20 }, /VAT exceeds the total/],
-      [{ issuedOn: '2026-11-26' }, /date is in the future/],
-    ])('rejects %o', async (overrides, reason) => {
+      [{ documentKind: 'credit_note' as const }, 'RECEIPT_CREDIT_NOTE'],
+      [{ totalAmount: -10 }, 'RECEIPT_CREDIT_NOTE'],
+      [{ documentKind: 'not_a_receipt' as const }, 'RECEIPT_NOT_A_RECEIPT'],
+      [{ documentKind: 'unreadable' as const }, 'RECEIPT_UNREADABLE'],
+      [{ receiptCount: 2 }, 'RECEIPT_SEVERAL_RECEIPTS'],
+      [{ receiptCount: 0 }, 'RECEIPT_UNREADABLE'],
+      [{ vatRates: [5.5, 20] }, 'RECEIPT_SEVERAL_VAT_RATES'],
+      [{ vatRates: [] }, 'RECEIPT_NO_VAT_RATE'],
+      [{ vatRates: [19] }, 'RECEIPT_FOREIGN_VAT_RATE'],
+      [{ totalAmount: 0, vatAmount: 0 }, 'RECEIPT_ZERO_TOTAL'],
+      [{ totalAmount: 10, vatAmount: 20 }, 'RECEIPT_VAT_ABOVE_TOTAL'],
+      [{ issuedOn: '2026-11-26' }, 'RECEIPT_FUTURE_DATE'],
+    ])('rejects %o', async (overrides, code) => {
       const read = readWith(overrides);
 
       await expect(read).rejects.toBeInstanceOf(ReceiptReadingError);
-      await expect(read).rejects.toThrow(reason);
+      await expect(read).rejects.toMatchObject({ code });
     });
 
     it('accepts a date of tomorrow (time zones), and one rate printed twice', async () => {
@@ -363,7 +363,7 @@ describe('ReceiptReaderService', () => {
       });
     });
 
-    it('never puts the read data in the reason', async () => {
+    it('never puts the read data in the error', async () => {
       await expect(
         readWith({ supplierName: 'Acme', vatRates: [5.5, 20] }),
       ).rejects.not.toThrow(/Acme|5\.5/);

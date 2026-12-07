@@ -20,7 +20,7 @@ export abstract class MessagingError extends Error implements LoggableError {
     return {
       name: this.name,
       message: this.message,
-      payload: { channel: this.channel },
+      details: { channel: this.channel },
     };
   }
 }

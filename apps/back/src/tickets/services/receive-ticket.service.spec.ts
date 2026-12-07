@@ -55,10 +55,9 @@ const extraction: Extraction = {
   currency: 'EUR',
 };
 
-const rejected = new ReceiptReadingError(
-  'Receipt rejected: the receipt is not readable',
-  { cause: null },
-);
+const rejected = new ReceiptReadingError('RECEIPT_UNREADABLE', {
+  cause: null,
+});
 
 const alice: User = {
   id: 'u1',
@@ -171,7 +170,7 @@ describe('ReceiveTicketService', () => {
   });
 
   describe('after a failure', () => {
-    it('saves FAILED, then replies with the issue, then shows ❌', async () => {
+    it('saves FAILED, then replies with why, then shows ❌', async () => {
       const error = vi.spyOn(Logger.prototype, 'error');
       const { service, tickets, discord, storedStatusAtSend } = setup(rejected);
 
@@ -179,11 +178,11 @@ describe('ReceiveTicketService', () => {
 
       expect(tickets.stored(ticket!.id)!.state).toEqual({
         status: 'FAILED',
-        issue: rejected.message,
+        errorCode: 'RECEIPT_UNREADABLE',
         invoiceDetails: null,
       });
       expect(storedStatusAtSend).toEqual(['FAILED']);
-      // the issue as a reply: it also ends "is typing…" on Discord
+      // why, as a reply: it also ends "is typing…" on Discord
       expect(discord.sent).toEqual([
         {
           recipientId: 'discord-alice',
@@ -192,7 +191,7 @@ describe('ReceiveTicketService', () => {
         },
       ]);
       expect(discord.reactions.map((r) => r.emoji)).toEqual(['❌']);
-      // a known issue, not an incident
+      // a known failure, not an incident
       expect(error).not.toHaveBeenCalled();
     });
 
@@ -205,12 +204,14 @@ describe('ReceiveTicketService', () => {
 
       const ticket = await service.receive(alice, document);
 
-      expect(error).toHaveBeenCalledWith('Extraction failed', incident, {
-        event: TICKET_LOG_EVENTS.extractionFailed,
-      });
+      expect(error).toHaveBeenCalledWith(
+        'Extraction failed',
+        TICKET_LOG_EVENTS.extractionFailed,
+        { error: incident },
+      );
       expect(tickets.stored(ticket!.id)!.state).toMatchObject({
         status: 'FAILED',
-        issue: 'Could not read the receipt',
+        errorCode: 'TICKET_READING_UNEXPECTED',
       });
       expect(discord.sent[0].text).not.toContain('ECONNREFUSED');
     });
@@ -242,7 +243,7 @@ describe('ReceiveTicketService', () => {
 
       expect(tickets.stored(ticket!.id)!.state).toMatchObject({
         status: 'FAILED',
-        issue: 'Could not send the recap',
+        errorCode: 'TICKET_RECAP_NOT_SENT',
       });
       expect(discord.sent).toHaveLength(1);
       expect(discord.sent[0].text).toContain('Could not send the recap');

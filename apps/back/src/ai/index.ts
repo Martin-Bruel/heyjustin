@@ -9,7 +9,7 @@ export {
   type ReadDocumentRequest,
 } from './document-reader.service.js';
 export {
-  DOCUMENT_READ_FAILURES,
+  DOCUMENT_READ_ERROR_CODES,
   DocumentReadError,
-  type DocumentReadFailure,
+  type DocumentReadErrorCode,
 } from './errors/document-read.error.js';

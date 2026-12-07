@@ -95,7 +95,7 @@ model Ticket {
   pennylaneInvoiceId     BigInt?
   importedAt             DateTime? // when the invoice was imported: MANUAL 10 days later without a match
 
-  issue String? // FAILED: why, shown to the user; MANUAL: why the bank match is left to the accountant
+  errorCode String? // FAILED: why (its text shown to the user, decision 025); MANUAL: why the bank match is left to the accountant
 
   statusChangedAt DateTime @default(now()) // set by the repository: the summary tells what changed since the last one
 

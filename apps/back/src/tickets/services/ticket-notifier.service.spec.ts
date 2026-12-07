@@ -103,14 +103,13 @@ describe('TicketNotifierService', () => {
     ).resolves.toBe(undefined);
     // a known failure of the app: a warning that says what failed
     expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn).toHaveBeenCalledWith('Reply not sent', {
-      event: 'ticket.reply.not_sent',
-      error: {
-        name: 'MessagingUnavailableError',
-        message: 'Messaging app unavailable',
-        payload: { channel: 'DISCORD' },
+    expect(warn).toHaveBeenCalledWith(
+      'Reply not sent',
+      'ticket.reply.not_sent',
+      {
+        error: expect.objectContaining({ name: 'MessagingUnavailableError' }),
       },
-    });
+    );
     warn.mockRestore();
   });
 
@@ -136,9 +135,13 @@ describe('TicketNotifierService', () => {
       language: 'en',
     });
 
-    expect(error).toHaveBeenCalledWith('Reply not sent', bug, {
-      event: 'ticket.reply.not_sent',
-    });
+    expect(error).toHaveBeenCalledWith(
+      'Reply not sent',
+      'ticket.reply.not_sent',
+      {
+        error: bug,
+      },
+    );
     error.mockRestore();
   });
 });

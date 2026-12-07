@@ -66,8 +66,7 @@ export class ValidationAnswerService {
   }
 
   private logIgnoredClick(reason: string, status?: Ticket['status']): void {
-    this.logger.log('Recap click ignored', {
-      event: TICKET_LOG_EVENTS.clickIgnored,
+    this.logger.log('Recap click ignored', TICKET_LOG_EVENTS.clickIgnored, {
       reason,
       status,
     });

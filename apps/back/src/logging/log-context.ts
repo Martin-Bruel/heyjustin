@@ -12,14 +12,14 @@ import { ClsServiceManager } from 'nestjs-cls';
 
 /** A received message, opened by messaging. */
 export interface MessageFlow {
-  readonly flow: 'message';
+  readonly type: 'message';
   readonly channel: string;
   readonly messageId: string;
 }
 
 /** A click on a button of one of our messages, opened by messaging. */
 export interface ClickFlow {
-  readonly flow: 'click';
+  readonly type: 'click';
   readonly channel: string;
   /** our message carrying the button */
   readonly messageId: string;
@@ -27,7 +27,7 @@ export interface ClickFlow {
 
 /** A run of a scheduled job (e.g. the bank matching), opened by the job. */
 export interface JobFlow {
-  readonly flow: 'job';
+  readonly type: 'job';
   readonly job: string;
   /** one id per run, to follow it across the companies it goes through */
   readonly runId: string;
@@ -71,6 +71,24 @@ export function runInLogContext<T>(
   const cls = ClsServiceManager.getClsService();
   return cls.run(() => {
     cls.set(LOG_CONTEXT_KEY, { ...fields });
+    return fn();
+  });
+}
+
+/**
+ * Runs `fn` with `fields` added to the log context of its logs only, e.g.
+ * one company, then one ticket, of a job's loop: the logs after it do not
+ * carry them. Outside a flow, runs `fn` as is.
+ */
+export function runInChildLogContext<T>(
+  fields: FlowEnrichment,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const cls = ClsServiceManager.getClsService();
+  const current = currentLogContext();
+  if (!current) return fn();
+  return cls.run({ ifNested: 'inherit' }, () => {
+    cls.set(LOG_CONTEXT_KEY, { ...current, ...fields });
     return fn();
   });
 }

@@ -1,6 +1,6 @@
 # 024: Messaging errors are typed, known failures logged as warnings
 
-Date: 2026-12-04 · Status: accepted · Amends [005](005-generic-messaging-module.md) (errors)
+Date: 2026-12-04 · Status: accepted · Amends [005](005-generic-messaging-module.md) (errors) · The Pennylane message as the ticket's issue superseded by [025](025-user-language.md): a code · The error's shape in a log superseded by [026](026-one-log-shape.md): `payload.error`
 
 ## Context
 

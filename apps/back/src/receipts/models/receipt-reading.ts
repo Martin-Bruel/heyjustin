@@ -121,7 +121,7 @@ const MAX_PAYMENT_TERM_DAYS = 90;
  * ReceiptRejectedError when the document cannot become a ticket (not a
  * receipt, a credit note, several receipts or VAT rates, no French VAT rate,
  * a field missing or not readable, a zero total, a VAT above the total, a
- * date in the future); the reason never contains the document's data.
+ * date in the future), with its code: never the document's data.
  *
  * The supplier is the one printed (`pennylaneId: null`): ReceiptReaderService
  * replaces it with the company's own when it exists.
@@ -132,57 +132,59 @@ export function toExtraction(reading: ReceiptReading): Extraction {
     case 'invoice':
       break;
     case 'credit_note':
-      throw new ReceiptRejectedError(
-        'credit notes and refunds are not supported',
-      );
+      throw new ReceiptRejectedError('RECEIPT_CREDIT_NOTE');
     case 'not_a_receipt':
-      throw new ReceiptRejectedError('the document is not a receipt');
+      throw new ReceiptRejectedError('RECEIPT_NOT_A_RECEIPT');
     case 'unreadable':
-      throw new ReceiptRejectedError('the receipt is not readable');
+      throw new ReceiptRejectedError('RECEIPT_UNREADABLE');
   }
   if (reading.receiptCount > 1) {
-    throw new ReceiptRejectedError('the document contains several receipts');
+    throw new ReceiptRejectedError('RECEIPT_SEVERAL_RECEIPTS');
   }
   // a receipt in which the model sees no receipt: a contradiction, not data
   if (reading.receiptCount < 1) {
-    throw new ReceiptRejectedError('the receipt is not readable');
+    throw new ReceiptRejectedError('RECEIPT_UNREADABLE');
   }
   if (new Set(reading.vatRates).size > 1) {
-    throw new ReceiptRejectedError('several VAT rates are not supported');
+    throw new ReceiptRejectedError('RECEIPT_SEVERAL_VAT_RATES');
   }
   // French rates only (decision 016): another rate, or none printed, would
   // make an invoice the accountant must complete in Pennylane
   if (reading.vatRates.length === 0) {
-    throw new ReceiptRejectedError('no VAT rate is printed');
+    throw new ReceiptRejectedError('RECEIPT_NO_VAT_RATE');
   }
   // one distinct rate (checked above); 5.5 → 550
   const vatRateBasisPoints = Math.round(reading.vatRates[0] * 100);
   if (!transformFrenchVatRateToPennylaneVatRate(vatRateBasisPoints)) {
-    throw new ReceiptRejectedError('only French VAT rates are supported');
+    throw new ReceiptRejectedError('RECEIPT_FOREIGN_VAT_RATE');
   }
 
   const supplierName = reading.supplierName?.trim();
-  if (!supplierName) throw missing('supplier');
-  if (reading.totalAmount === null) throw missing('total');
-  if (reading.vatAmount === null) throw missing('VAT');
+  if (!supplierName) throw new ReceiptRejectedError('RECEIPT_MISSING_SUPPLIER');
+  if (reading.totalAmount === null) {
+    throw new ReceiptRejectedError('RECEIPT_MISSING_TOTAL');
+  }
+  if (reading.vatAmount === null) {
+    throw new ReceiptRejectedError('RECEIPT_MISSING_VAT');
+  }
   if (reading.totalAmount < 0 || reading.vatAmount < 0) {
-    throw new ReceiptRejectedError(
-      'credit notes and refunds are not supported',
-    );
+    throw new ReceiptRejectedError('RECEIPT_CREDIT_NOTE');
   }
   if (reading.totalAmount === 0) {
-    throw new ReceiptRejectedError('the total is zero');
+    throw new ReceiptRejectedError('RECEIPT_ZERO_TOTAL');
   }
   if (reading.vatAmount > reading.totalAmount) {
-    throw new ReceiptRejectedError('the VAT exceeds the total');
+    throw new ReceiptRejectedError('RECEIPT_VAT_ABOVE_TOTAL');
   }
   const issuedOn = parseDay(reading.issuedOn);
-  if (!issuedOn) throw missing('date');
+  if (!issuedOn) throw new ReceiptRejectedError('RECEIPT_MISSING_DATE');
   if (issuedOn > addDays(new Date(), FUTURE_TOLERANCE_DAYS)) {
-    throw new ReceiptRejectedError('the date is in the future');
+    throw new ReceiptRejectedError('RECEIPT_FUTURE_DATE');
   }
   const currency = reading.currency?.trim().toUpperCase() ?? '';
-  if (!ISO_CURRENCY.test(currency)) throw missing('currency');
+  if (!ISO_CURRENCY.test(currency)) {
+    throw new ReceiptRejectedError('RECEIPT_MISSING_CURRENCY');
+  }
 
   // When it is to be paid: the due date printed, else the issue date plus
   // the payment terms printed, else the issue date (a receipt is paid when
@@ -214,8 +216,4 @@ export function toExtraction(reading: ReceiptReading): Extraction {
     vatRateBasisPoints,
     currency,
   };
-}
-
-function missing(field: string): ReceiptRejectedError {
-  return new ReceiptRejectedError(`the ${field} is missing or not readable`);
 }

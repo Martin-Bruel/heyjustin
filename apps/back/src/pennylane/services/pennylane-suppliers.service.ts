@@ -43,10 +43,13 @@ export class PennylaneSuppliersService {
         },
       },
     );
-    this.logger.log('Pennylane supplier created', {
-      event: PENNYLANE_LOG_EVENTS.supplierCreated,
-      supplierId: created.id,
-    });
+    this.logger.log(
+      'Pennylane supplier created',
+      PENNYLANE_LOG_EVENTS.supplierCreated,
+      {
+        supplierId: created.id,
+      },
+    );
     return toSupplier(created);
   }
 }

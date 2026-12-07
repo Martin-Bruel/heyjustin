@@ -49,10 +49,10 @@ describe('Ticket lifecycle', () => {
 
   it('can fail before invoiceDetails, without invoiceDetails data', () => {
     const ticket = newTicket();
-    ticket.fail('unreadable');
+    ticket.fail('RECEIPT_UNREADABLE');
     expect(ticket.state).toEqual({
       status: 'FAILED',
-      issue: 'unreadable',
+      errorCode: 'RECEIPT_UNREADABLE',
       invoiceDetails: null,
     });
   });
@@ -60,10 +60,10 @@ describe('Ticket lifecycle', () => {
   it('can fail after invoiceDetails, keeping the invoiceDetails', () => {
     const ticket = newTicket();
     ticket.recordInvoiceDetails(invoiceDetails);
-    ticket.fail('pennylane down');
+    ticket.fail('PENNYLANE_UNAVAILABLE');
     expect(ticket.state).toEqual({
       status: 'FAILED',
-      issue: 'pennylane down',
+      errorCode: 'PENNYLANE_UNAVAILABLE',
       invoiceDetails,
     });
   });
@@ -150,10 +150,10 @@ describe('Ticket lifecycle', () => {
     ticket.startImport();
     expect(ticket.state).toEqual({ status: 'IMPORTING', invoiceDetails });
 
-    ticket.fail('Pennylane unavailable');
+    ticket.fail('PENNYLANE_UNAVAILABLE');
     expect(ticket.state).toEqual({
       status: 'FAILED',
-      issue: 'Pennylane unavailable',
+      errorCode: 'PENNYLANE_UNAVAILABLE',
       invoiceDetails,
     });
   });

@@ -1,6 +1,6 @@
 # 008: Structured logs for Grafana, with a context per message
 
-Date: 2026-11-23 · Status: accepted
+Date: 2026-11-23 · Status: accepted · The fields at the root superseded by [026](026-one-log-shape.md): the details in `payload`
 
 ## Context
 

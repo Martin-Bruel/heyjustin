@@ -15,13 +15,10 @@ import { TicketRepository } from '../repositories/ticket.repository.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 import { TicketReactionService } from './ticket-reaction.service.js';
 
-/** Issue kept on the ticket when the error is unknown: fixed, no data. */
-const IMPORT_FAILED = 'Could not import into Pennylane';
-
 /**
  * Imports a validated (IMPORTING) ticket into Pennylane: its supplier
  * (created when new), its file, then the supplier invoice. Ends
- * PENDING_MATCH, or FAILED with the issue.
+ * PENDING_MATCH, or FAILED with its error code.
  *
  * Runs once (decision 020): an import cut halfway (the server restarted)
  * is not resumed. The invoice carries the ticket id as `external_reference`,
@@ -98,18 +95,21 @@ export class ImportTicketService {
           externalReference: ticket.id,
         });
 
-      this.logger.log('Ticket imported into Pennylane', {
-        event: TICKET_LOG_EVENTS.importSucceeded,
-        durationMs: Date.now() - startedAt,
-        supplierCreated: invoiceDetails.supplier.pennylaneId === null,
-      });
+      this.logger.log(
+        'Ticket imported into Pennylane',
+        TICKET_LOG_EVENTS.importSucceeded,
+        {
+          durationMs: Date.now() - startedAt,
+          supplierCreated: invoiceDetails.supplier.pennylaneId === null,
+        },
+      );
       // Update the ticket with its invoice in Pennylane
       ticket.recordPennylaneImport(
         new PennylaneInfo(supplierId, invoiceId, new Date()),
       );
     } catch (error) {
-      // ...or with the issue: Pennylane's (fixed, safe to show) or
-      // a fixed one, never the text of an unknown error (an incident)
+      // ...or with its error code: Pennylane's, or ours for an unknown
+      // error (an incident), never its text
       this.logger.failure(
         'Pennylane import failed',
         TICKET_LOG_EVENTS.importFailed,
@@ -117,7 +117,9 @@ export class ImportTicketService {
         { durationMs: Date.now() - startedAt },
       );
       ticket.fail(
-        error instanceof PennylaneError ? error.message : IMPORT_FAILED,
+        error instanceof PennylaneError
+          ? error.code
+          : 'TICKET_IMPORT_UNEXPECTED',
       );
     }
 

@@ -24,12 +24,12 @@ function reading(overrides: Partial<ReceiptReading> = {}): ReceiptReading {
   };
 }
 
-function rejection(overrides: Partial<ReceiptReading>): string {
+function rejection(overrides: Partial<ReceiptReading>): ReceiptRejectedError {
   try {
     toExtraction(reading(overrides));
   } catch (error) {
     expect(error).toBeInstanceOf(ReceiptRejectedError);
-    return (error as Error).message;
+    return error as ReceiptRejectedError;
   }
   throw new Error('expected a rejection');
 }
@@ -69,8 +69,8 @@ describe('toExtraction', () => {
   });
 
   it('rejects a receipt without a printed VAT rate (decision 016)', () => {
-    expect(rejection({ vatAmount: 0, vatRates: [] })).toMatch(
-      /no VAT rate is printed/,
+    expect(rejection({ vatAmount: 0, vatRates: [] }).code).toBe(
+      'RECEIPT_NO_VAT_RATE',
     );
   });
 
@@ -82,29 +82,29 @@ describe('toExtraction', () => {
   });
 
   it.each([
-    [{ supplierName: null }, /supplier is missing/],
-    [{ supplierName: '  ' }, /supplier is missing/],
-    [{ totalAmount: null }, /total is missing/],
-    [{ vatAmount: null }, /VAT is missing/],
-    [{ issuedOn: null }, /date is missing/],
-    [{ issuedOn: '01/11/2026' }, /date is missing/],
-    [{ issuedOn: '2026-02-30' }, /date is missing/],
-    [{ currency: null }, /currency is missing/],
-    [{ currency: '€' }, /currency is missing/],
-  ])('rejects a missing or unreadable field: %o', (overrides, reason) => {
-    expect(rejection(overrides)).toMatch(reason);
+    [{ supplierName: null }, 'RECEIPT_MISSING_SUPPLIER'],
+    [{ supplierName: '  ' }, 'RECEIPT_MISSING_SUPPLIER'],
+    [{ totalAmount: null }, 'RECEIPT_MISSING_TOTAL'],
+    [{ vatAmount: null }, 'RECEIPT_MISSING_VAT'],
+    [{ issuedOn: null }, 'RECEIPT_MISSING_DATE'],
+    [{ issuedOn: '01/11/2026' }, 'RECEIPT_MISSING_DATE'],
+    [{ issuedOn: '2026-02-30' }, 'RECEIPT_MISSING_DATE'],
+    [{ currency: null }, 'RECEIPT_MISSING_CURRENCY'],
+    [{ currency: '€' }, 'RECEIPT_MISSING_CURRENCY'],
+  ])('rejects a missing or unreadable field: %o', (overrides, code) => {
+    expect(rejection(overrides).code).toBe(code);
   });
 
   it('rejects a VAT above the total', () => {
-    expect(rejection({ totalAmount: 10, vatAmount: 20 })).toMatch(
-      /VAT exceeds the total/,
+    expect(rejection({ totalAmount: 10, vatAmount: 20 }).code).toBe(
+      'RECEIPT_VAT_ABOVE_TOTAL',
     );
   });
 
-  it('never puts the read data in the reason', () => {
-    expect(rejection({ currency: 'Acme', issuedOn: '01/11/2026' })).not.toMatch(
-      /Acme|01\/11/,
-    );
+  it('never puts the read data in the message', () => {
+    expect(
+      rejection({ currency: 'Acme', issuedOn: '01/11/2026' }).message,
+    ).not.toMatch(/Acme|01\/11/);
   });
 
   it('takes the supplier as printed, without a Pennylane id', () => {

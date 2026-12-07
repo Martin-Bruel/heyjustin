@@ -1,8 +1,9 @@
 import type { Ticket } from '../models/ticket.js';
 import type {
-  ManualMatchingIssue,
+  ManualMatchingCode,
   TicketStatus,
 } from '../models/ticket-state.js';
+import { FAILURE_CODE_TEXTS } from './failure-code-text.js';
 import { formatDate, formatMoney } from './format.js';
 
 /** The text a user sends to get their summary. */
@@ -54,19 +55,18 @@ function summaryLine(ticket: Ticket): string {
     : `Receipt sent on ${formatDate(ticket.createdAt)}`;
   switch (state.status) {
     case 'MANUAL':
-      return `${receipt}: ${manualMatchingReason(state.issue)}`;
+      return `${receipt}: ${manualMatchingReason(state.errorCode)}`;
     case 'PENDING_MATCH':
       return `${receipt} · due ${formatDate(state.invoiceDetails.dueOn)}`;
     case 'FAILED':
-      // one of our fixed texts: no customer data
-      return `${receipt}: ${state.issue}`;
+      return `${receipt}: ${FAILURE_CODE_TEXTS[state.errorCode]}`;
     default:
       return receipt;
   }
 }
 
-function manualMatchingReason(issue: ManualMatchingIssue): string {
-  return issue === 'invoice_not_in_pennylane'
+function manualMatchingReason(errorCode: ManualMatchingCode): string {
+  return errorCode === 'TICKET_INVOICE_NOT_IN_PENNYLANE'
     ? 'its invoice is no longer in Pennylane (deleted or archived)'
     : 'no bank payment found by 10 days after its due date';
 }

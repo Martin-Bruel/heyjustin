@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Logger } from '../../logging/index.js';
+import { Logger, runInChildLogContext } from '../../logging/index.js';
 import {
   PennylaneInvoicesService,
   PennylaneTransactionsService,
@@ -9,7 +9,7 @@ import {
 import type { PendingMatchTicket } from '../models/ticket.js';
 import { TicketRepository } from '../repositories/ticket.repository.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
-import type { ManualMatchingIssue } from '../models/ticket-state.js';
+import type { ManualMatchingCode } from '../models/ticket-state.js';
 import { labelNamesSupplier } from '../utils/bank-label.util.js';
 
 /** The pending tickets of a company, by what to do with them. */
@@ -17,7 +17,7 @@ interface SortedTickets {
   /** matched in Pennylane already (by the accountant, or Pennylane itself) */
   alreadyMatched: PendingMatchTicket[];
   /** to match by hand: invoice deleted or archived, or no match in time */
-  outOfScope: { ticket: PendingMatchTicket; issue: ManualMatchingIssue }[];
+  outOfScope: { ticket: PendingMatchTicket; errorCode: ManualMatchingCode }[];
   /** to try to match with a bank transaction */
   awaitingMatch: PendingMatchTicket[];
 }
@@ -50,10 +50,10 @@ export class MatchTicketsService {
    */
   async matchCompany(companyId: string): Promise<void> {
     if (this.companiesBeingMatched.has(companyId)) {
-      this.logger.log('Bank matching skipped: running already', {
-        event: TICKET_LOG_EVENTS.matchSkipped,
-        companyId,
-      });
+      this.logger.log(
+        'Bank matching skipped: running already',
+        TICKET_LOG_EVENTS.matchSkipped,
+      );
       return;
     }
     this.companiesBeingMatched.add(companyId);
@@ -79,7 +79,6 @@ export class MatchTicketsService {
         'Bank matching failed, retried next run',
         TICKET_LOG_EVENTS.matchFailed,
         error,
-        { companyId },
       );
     } finally {
       this.companiesBeingMatched.delete(companyId);
@@ -91,8 +90,10 @@ export class MatchTicketsService {
     tickets: PendingMatchTicket[],
   ): Promise<void> {
     for (const ticket of tickets) {
-      ticket.matchTransaction();
-      await this.ticketRepository.save(ticket);
+      await runInChildLogContext({ ticketId: ticket.id }, async () => {
+        ticket.matchTransaction();
+        await this.ticketRepository.save(ticket);
+      });
     }
   }
 
@@ -103,9 +104,11 @@ export class MatchTicketsService {
   private async recordOutOfScope(
     tickets: SortedTickets['outOfScope'],
   ): Promise<void> {
-    for (const { ticket, issue } of tickets) {
-      ticket.requireManualMatching(issue);
-      await this.ticketRepository.save(ticket);
+    for (const { ticket, errorCode } of tickets) {
+      await runInChildLogContext({ ticketId: ticket.id }, async () => {
+        ticket.requireManualMatching(errorCode);
+        await this.ticketRepository.save(ticket);
+      });
     }
   }
 
@@ -221,29 +224,32 @@ export class MatchTicketsService {
         continue;
       }
 
-      await this.pennylaneInvoicesService.matchTransaction(
-        companyId,
-        ticket.pennylaneInvoiceId,
-        transaction.id,
-      );
-      ticket.matchTransaction();
-      await this.ticketRepository.save(ticket);
-      summary.matched++;
-
-      this.logger.log('Ticket matched with a bank transaction', {
-        event: TICKET_LOG_EVENTS.matchSucceeded,
-        ticketId: ticket.id,
-        transactionId: transaction.id,
-        namesSupplier,
+      await runInChildLogContext({ ticketId: ticket.id }, async () => {
+        await this.pennylaneInvoicesService.matchTransaction(
+          companyId,
+          ticket.pennylaneInvoiceId,
+          transaction.id,
+        );
+        ticket.matchTransaction();
+        await this.ticketRepository.save(ticket);
+        this.logger.log(
+          'Ticket matched with a bank transaction',
+          TICKET_LOG_EVENTS.matchSucceeded,
+          {
+            transactionId: transaction.id,
+            namesSupplier,
+          },
+        );
       });
+      summary.matched++;
     }
 
     // why tickets wait, to see what a better rule would gain
-    this.logger.log('Bank matching done', {
-      event: TICKET_LOG_EVENTS.matchSummary,
-      companyId,
-      ...summary,
-    });
+    this.logger.log(
+      'Bank matching done',
+      TICKET_LOG_EVENTS.matchSummary,
+      summary,
+    );
   }
 }
 
@@ -268,11 +274,14 @@ function sortTickets(
   for (const ticket of tickets) {
     const invoiceStatus = invoiceStatusById.get(ticket.pennylaneInvoiceId);
     if (!invoiceStatus || invoiceStatus.archived) {
-      sorted.outOfScope.push({ ticket, issue: 'invoice_not_in_pennylane' });
+      sorted.outOfScope.push({
+        ticket,
+        errorCode: 'TICKET_INVOICE_NOT_IN_PENNYLANE',
+      });
     } else if (invoiceStatus.reconciled) {
       sorted.alreadyMatched.push(ticket);
     } else if (now >= ticket.manualMatchingAt) {
-      sorted.outOfScope.push({ ticket, issue: 'no_match_in_time' });
+      sorted.outOfScope.push({ ticket, errorCode: 'TICKET_NO_MATCH_IN_TIME' });
     } else {
       sorted.awaitingMatch.push(ticket);
     }

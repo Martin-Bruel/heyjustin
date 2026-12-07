@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { runInLogContext, Logger } from '../../logging/index.js';
+import {
+  Logger,
+  runInChildLogContext,
+  runInLogContext,
+} from '../../logging/index.js';
 import { TicketRepository } from '../repositories/ticket.repository.js';
 import { MatchTicketsService } from '../services/match-tickets.service.js';
 import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
@@ -27,16 +31,14 @@ export class TicketMatchingJob {
     if (this.isRunning) {
       this.logger.warn(
         'Bank matching run skipped: the previous one is running',
-        {
-          event: TICKET_LOG_EVENTS.matchingRunSkipped,
-        },
+        TICKET_LOG_EVENTS.matchingRunSkipped,
       );
       return;
     }
     this.isRunning = true;
     try {
       await runInLogContext(
-        { flow: 'job', job: 'ticket-matching', runId: randomUUID() },
+        { type: 'job', job: 'ticket-matching', runId: randomUUID() },
         () => this.matchAll(),
       );
     } finally {
@@ -49,12 +51,18 @@ export class TicketMatchingJob {
     const companyIds =
       await this.ticketRepository.findCompaniesWithPendingMatch();
     for (const companyId of companyIds) {
-      await this.matchTicketsService.matchCompany(companyId);
+      // every log of this company carries it
+      await runInChildLogContext({ companyId }, () =>
+        this.matchTicketsService.matchCompany(companyId),
+      );
     }
-    this.logger.log('Bank matching run done', {
-      event: TICKET_LOG_EVENTS.matchingRunDone,
-      companies: companyIds.length,
-      durationMs: Date.now() - startedAt,
-    });
+    this.logger.log(
+      'Bank matching run done',
+      TICKET_LOG_EVENTS.matchingRunDone,
+      {
+        companies: companyIds.length,
+        durationMs: Date.now() - startedAt,
+      },
+    );
   }
 }

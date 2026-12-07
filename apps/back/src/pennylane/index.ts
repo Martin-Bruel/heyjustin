@@ -1,7 +1,9 @@
 /** Public API of the pennylane module: other modules import from here only. */
 export {
+  PENNYLANE_ERROR_CODES,
   PennylaneConflictError,
   PennylaneError,
+  type PennylaneErrorCode,
   PennylaneForbiddenError,
   PennylaneNotConnectedError,
   PennylaneNotFoundError,

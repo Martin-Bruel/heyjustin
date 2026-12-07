@@ -48,8 +48,8 @@ export class ReceiptReaderService {
   /**
    * A complete extraction, or throws a ReceiptReadingError: the receipt is
    * refused or unreadable, the AI failed, or the company's suppliers could
-   * not be listed (its message is safe to keep and show). Any other error is
-   * an incident, thrown as is.
+   * not be listed (its `code` is safe to keep). Any other error is an
+   * incident, thrown as is.
    */
   async read(document: AiDocument, companyId: string): Promise<Extraction> {
     const startedAt = Date.now();
@@ -82,22 +82,28 @@ export class ReceiptReaderService {
       );
       const finalExtraction: Extraction = { ...extraction, supplier };
 
-      this.logger.log('Receipt reading succeeded', {
-        event: RECEIPTS_LOG_EVENTS.readingSucceeded,
-        durationMs: Date.now() - startedAt,
-        supplierMatched: supplier.pennylaneId !== null,
-      });
-      this.logger.debug('Receipt reading content', {
-        event: RECEIPTS_LOG_EVENTS.readingContent,
-        supplierName: supplier.name,
-        supplierPennylaneId: supplier.pennylaneId,
-        issuedOn: finalExtraction.issuedOn,
-        dueOn: finalExtraction.dueOn,
-        totalCents: finalExtraction.totalCents,
-        vatCents: finalExtraction.vatCents,
-        vatRateBasisPoints: finalExtraction.vatRateBasisPoints,
-        currency: finalExtraction.currency,
-      });
+      this.logger.log(
+        'Receipt reading succeeded',
+        RECEIPTS_LOG_EVENTS.readingSucceeded,
+        {
+          durationMs: Date.now() - startedAt,
+          supplierMatched: supplier.pennylaneId !== null,
+        },
+      );
+      this.logger.debug(
+        'Receipt reading content',
+        RECEIPTS_LOG_EVENTS.readingContent,
+        {
+          supplierName: supplier.name,
+          supplierPennylaneId: supplier.pennylaneId,
+          issuedOn: finalExtraction.issuedOn,
+          dueOn: finalExtraction.dueOn,
+          totalCents: finalExtraction.totalCents,
+          vatCents: finalExtraction.vatCents,
+          vatRateBasisPoints: finalExtraction.vatRateBasisPoints,
+          currency: finalExtraction.currency,
+        },
+      );
       return finalExtraction;
     } catch (error) {
       if (
@@ -105,13 +111,15 @@ export class ReceiptReaderService {
         error instanceof DocumentReadError ||
         error instanceof ReceiptRejectedError
       ) {
-        this.logger.warn('Receipt reading failed', {
-          event: RECEIPTS_LOG_EVENTS.readingFailed,
-          durationMs: Date.now() - startedAt,
-          reason: error.message,
-          ...(error instanceof PennylaneError ? { error: error.toLog() } : {}),
-        });
-        throw new ReceiptReadingError(error.message, { cause: error });
+        this.logger.warn(
+          'Receipt reading failed',
+          RECEIPTS_LOG_EVENTS.readingFailed,
+          {
+            durationMs: Date.now() - startedAt,
+            error,
+          },
+        );
+        throw new ReceiptReadingError(error.code, { cause: error });
       }
       throw error;
     }

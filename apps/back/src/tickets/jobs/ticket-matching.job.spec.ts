@@ -4,7 +4,7 @@ import type { MatchTicketsService } from '../services/match-tickets.service.js';
 import { TicketMatchingJob } from './ticket-matching.job.js';
 
 function setup(companyIds: string[]) {
-  const calls: { companyId: string; flow: unknown }[] = [];
+  const calls: { companyId: string; flowType: unknown }[] = [];
   let release: () => void = () => {};
   let block = false;
   const repository = {
@@ -12,7 +12,7 @@ function setup(companyIds: string[]) {
   } as unknown as TicketRepository;
   const matching = {
     matchCompany: async (companyId: string) => {
-      calls.push({ companyId, flow: currentLogContext()?.flow });
+      calls.push({ companyId, flowType: currentLogContext()?.type });
       if (block) await new Promise<void>((resolve) => (release = resolve));
     },
   } as unknown as MatchTicketsService;
@@ -31,8 +31,8 @@ describe('TicketMatchingJob', () => {
     await job.run();
 
     expect(calls).toEqual([
-      { companyId: 'c1', flow: 'job' },
-      { companyId: 'c2', flow: 'job' },
+      { companyId: 'c1', flowType: 'job' },
+      { companyId: 'c2', flowType: 'job' },
     ]);
   });
 

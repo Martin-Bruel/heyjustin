@@ -6,7 +6,7 @@ import {
 } from './log-context.js';
 
 const message: MessageFlow = {
-  flow: 'message',
+  type: 'message',
   channel: 'DISCORD',
   messageId: 'm1',
 };

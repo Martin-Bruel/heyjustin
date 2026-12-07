@@ -101,11 +101,14 @@ export class DiscordClient
       void interaction
         .deferUpdate()
         .catch((error: unknown) =>
-          this.logger.warn('Discord click not acknowledged', {
-            event: MESSAGING_LOG_EVENTS.channelError,
-            channel: 'DISCORD',
-            error: error instanceof Error ? error.message : String(error),
-          }),
+          this.logger.warn(
+            'Discord click not acknowledged',
+            MESSAGING_LOG_EVENTS.channelError,
+            {
+              channel: 'DISCORD',
+              error: toDiscordError(error),
+            },
+          ),
         )
         .then(() => handler(click));
     });
@@ -128,11 +131,14 @@ export class DiscordClient
     }
     const refreshTimer = setInterval(() => {
       dmChannel.sendTyping().catch((error: unknown) =>
-        this.logger.debug('Discord typing not refreshed', {
-          event: MESSAGING_LOG_EVENTS.channelError,
-          channel: 'DISCORD',
-          error: error instanceof Error ? error.message : String(error),
-        }),
+        this.logger.debug(
+          'Discord typing not refreshed',
+          MESSAGING_LOG_EVENTS.channelError,
+          {
+            channel: 'DISCORD',
+            error: toDiscordError(error),
+          },
+        ),
       );
     }, TYPING_REFRESH_MS);
     const stopTyping = () => {
@@ -210,29 +216,42 @@ export class DiscordClient
   private listenToConnectionEvents(): void {
     const channel = 'DISCORD';
     this.client.on(Events.ClientReady, () =>
-      this.logger.log('Discord connected', {
-        event: MESSAGING_LOG_EVENTS.channelConnected,
-        channel,
-      }),
+      this.logger.log(
+        'Discord connected',
+        MESSAGING_LOG_EVENTS.channelConnected,
+        {
+          channel,
+        },
+      ),
     );
     this.client.on(Events.ShardDisconnect, (closeEvent) =>
-      this.logger.warn('Discord disconnected', {
-        event: MESSAGING_LOG_EVENTS.channelDisconnected,
-        channel,
-        closeCode: closeEvent.code,
-      }),
+      this.logger.warn(
+        'Discord disconnected',
+        MESSAGING_LOG_EVENTS.channelDisconnected,
+        {
+          channel,
+          closeCode: closeEvent.code,
+        },
+      ),
     );
     this.client.on(Events.ShardResume, () =>
-      this.logger.log('Discord reconnected', {
-        event: MESSAGING_LOG_EVENTS.channelConnected,
-        channel,
-      }),
+      this.logger.log(
+        'Discord reconnected',
+        MESSAGING_LOG_EVENTS.channelConnected,
+        {
+          channel,
+        },
+      ),
     );
     this.client.on(Events.Error, (error) =>
-      this.logger.error('Discord client error', error, {
-        event: MESSAGING_LOG_EVENTS.channelError,
-        channel,
-      }),
+      this.logger.error(
+        'Discord client error',
+        MESSAGING_LOG_EVENTS.channelError,
+        {
+          channel,
+          error,
+        },
+      ),
     );
   }
 

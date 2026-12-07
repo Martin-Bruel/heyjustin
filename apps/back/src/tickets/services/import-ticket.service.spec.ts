@@ -159,7 +159,7 @@ describe('ImportTicketService', () => {
   });
 
   describe('when Pennylane fails', () => {
-    it("saves FAILED with Pennylane's issue, stops there and shows ❌", async () => {
+    it("saves FAILED with Pennylane's code, stops there and shows ❌", async () => {
       const warn = vi.spyOn(Logger.prototype, 'warn');
       const uploadError = new PennylaneUnavailableError();
       const { service, ticket, pennylane, discord, stored } = await setup(
@@ -172,13 +172,14 @@ describe('ImportTicketService', () => {
       expect(pennylane.imports).toEqual([]);
       expect(stored().state).toMatchObject({
         status: 'FAILED',
-        issue: uploadError.message,
+        errorCode: 'PENNYLANE_UNAVAILABLE',
       });
       expect(discord.reactions.map((r) => r.emoji)).toEqual(['❌']);
       // an expected outcome, not an incident
       expect(warn).toHaveBeenCalledWith(
         'Pennylane import failed',
-        expect.objectContaining({ event: 'ticket.import.failed' }),
+        'ticket.import.failed',
+        expect.objectContaining({ error: uploadError }),
       );
     });
 
@@ -192,7 +193,7 @@ describe('ImportTicketService', () => {
 
       expect(stored().state).toMatchObject({
         status: 'FAILED',
-        issue: importError.message,
+        errorCode: 'PENNYLANE_REJECTED',
       });
     });
   });
@@ -224,12 +225,12 @@ describe('ImportTicketService', () => {
         expect(pennylane.imports).toEqual([]);
         expect(stored().state).toMatchObject({
           status: 'FAILED',
-          issue: 'Could not import into Pennylane',
+          errorCode: 'TICKET_IMPORT_UNEXPECTED',
         });
         expect(error).toHaveBeenCalledWith(
           'Pennylane import failed',
-          expect.any(errorClass),
-          expect.objectContaining({ event: 'ticket.import.failed' }),
+          'ticket.import.failed',
+          expect.objectContaining({ error: expect.any(errorClass) }),
         );
       },
     );

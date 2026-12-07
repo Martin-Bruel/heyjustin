@@ -4,7 +4,8 @@ Date: 2026-12-03 · Status: accepted · Supersedes the recap rewrite of
 [005](005-generic-messaging-module.md) and [013](013-pennylane-import.md),
 the reactions after the import of [014](014-no-reaction-before-import.md),
 when the bank matching runs and how `MANUAL` is told in
-[016](016-bank-matching.md)
+[016](016-bank-matching.md) · The `summary` command in every language:
+[025](025-user-language.md)
 
 ## Context
 

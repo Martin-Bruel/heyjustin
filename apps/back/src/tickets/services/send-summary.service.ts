@@ -55,8 +55,7 @@ export class SendSummaryService {
     }
     // told: the next summary starts here
     await this.userRepository.saveLastSummaryAt(sender.id, now);
-    this.logger.log('Summary sent', {
-      event: TICKET_LOG_EVENTS.summarySent,
+    this.logger.log('Summary sent', TICKET_LOG_EVENTS.summarySent, {
       ticketCount: tickets.length,
     });
   }

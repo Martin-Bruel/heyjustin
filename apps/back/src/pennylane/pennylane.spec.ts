@@ -188,18 +188,19 @@ describe('Pennylane', () => {
     });
 
     it.each([
-      [401, PennylaneUnauthorizedError],
-      [403, PennylaneForbiddenError],
-      [404, PennylaneNotFoundError],
-      [409, PennylaneConflictError],
-      [422, PennylaneRejectedError],
-    ])('maps HTTP %s to its error', async (status, errorClass) => {
+      [401, PennylaneUnauthorizedError, 'PENNYLANE_UNAUTHORIZED'],
+      [403, PennylaneForbiddenError, 'PENNYLANE_FORBIDDEN'],
+      [404, PennylaneNotFoundError, 'PENNYLANE_NOT_FOUND'],
+      [409, PennylaneConflictError, 'PENNYLANE_CONFLICT'],
+      [422, PennylaneRejectedError, 'PENNYLANE_REJECTED'],
+    ])('maps HTTP %s to its error', async (status, errorClass, code) => {
       const { client } = fakePennylane(json(status, { error: 'x', status }));
 
       const error = await failureOf(
         client.request(COMPANY_ID, { method: 'GET', path: '/me' }),
       );
       expect(error).toBeInstanceOf(errorClass);
+      expect(error.code).toBe(code);
     });
 
     it('keeps the code and field of a validation error, never the payload or the token', async () => {
@@ -219,7 +220,8 @@ describe('Pennylane', () => {
       expect(error.toLog()).toEqual({
         name: 'PennylaneRejectedError',
         message: 'Pennylane rejected the request',
-        payload: {
+        code: 'PENNYLANE_REJECTED',
+        details: {
           code: 'NotEnumInclude',
           field: 'invoice_lines.0.vat_rate',
           message: 'Invalid value',

@@ -53,5 +53,7 @@ never reads another module's tables.
   `init` migration (`prisma migrate diff --from-empty --to-schema`, then
   `prisma migrate reset` on each dev database): no data to bring along.
   First check that no migration holds SQL the schema cannot express (a
-  `CHECK`, a trigger, a partial index): it would be lost.
+  `CHECK`, a trigger, a partial index): it would be lost. Until that
+  deployment, a schema change regenerates `init` the same way instead of
+  adding a migration, and each dev database is reset.
 - A new required column on an existing table needs a default or a backfill.

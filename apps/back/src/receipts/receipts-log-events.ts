@@ -5,7 +5,7 @@
 export const RECEIPTS_LOG_EVENTS = {
   /** `durationMs` (suppliers listed, AI call, checks), `supplierMatched` */
   readingSucceeded: 'receipt.reading.succeeded',
-  /** a known failure (refused receipt, AI or Pennylane failure): the reason and its details */
+  /** a known failure (refused receipt, AI or Pennylane failure): `error`, with its code */
   readingFailed: 'receipt.reading.failed',
   /** debug only: supplier and amounts are customers' financial data */
   readingContent: 'receipt.reading.content',

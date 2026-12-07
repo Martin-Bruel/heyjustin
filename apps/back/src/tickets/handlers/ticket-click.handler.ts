@@ -29,10 +29,13 @@ export class TicketClickHandler implements OnModuleInit {
   async handle(click: ButtonClick, sender: User): Promise<void> {
     const validationButton = ValidationButton.fromId(click.buttonId);
     if (!validationButton) {
-      this.logger.debug('Click on another button ignored', {
-        event: TICKET_LOG_EVENTS.clickIgnored,
-        reason: 'not_a_recap_button',
-      });
+      this.logger.debug(
+        'Click on another button ignored',
+        TICKET_LOG_EVENTS.clickIgnored,
+        {
+          reason: 'not_a_recap_button',
+        },
+      );
       return;
     }
     await this.validationAnswerService.answer(

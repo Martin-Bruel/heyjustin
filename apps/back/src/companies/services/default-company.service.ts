@@ -34,9 +34,13 @@ export class DefaultCompanyService implements OnModuleInit {
       name: DEFAULT_COMPANY_NAME,
       pennylaneToken: token,
     });
-    this.logger.log('Default company ready', {
-      event: COMPANIES_LOG_EVENTS.defaultCompanySynced,
-      companyId: DEFAULT_COMPANY_ID,
-    });
+    // at startup, outside any flow: the company in the payload
+    this.logger.log(
+      'Default company ready',
+      COMPANIES_LOG_EVENTS.defaultCompanySynced,
+      {
+        companyId: DEFAULT_COMPANY_ID,
+      },
+    );
   }
 }

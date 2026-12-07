@@ -40,8 +40,8 @@ RECEIVED ──recordInvoiceDetails──▶ AWAITING_VALIDATION ──startImpo
 | `IMPORTING` | Validated, Pennylane import in progress | invoice details, Pennylane supplier id once it exists | — (the recap) |
 | `PENDING_MATCH` | Imported in Pennylane, bank transaction not there yet | invoice details, Pennylane supplier + invoice ids | 📥 |
 | `MATCHED` | Matched with a bank transaction (final; which one, Pennylane keeps) | invoice details, Pennylane ids | 📥 (the matching is never shown) |
-| `MANUAL` | Imported, the bank match left to the accountant, by hand in Pennylane (final; not to be sent again) | invoice details, Pennylane ids, issue (`invoice_not_in_pennylane` or `no_match_in_time`) | 📥 (the matching is never shown) |
-| `FAILED` | Processing failed, the user must send it again (final) | issue (a fixed text, shown to the user), invoice details if it got that far | ❌ |
+| `MANUAL` | Imported, the bank match left to the accountant, by hand in Pennylane (final; not to be sent again) | invoice details, Pennylane ids, error code (`TICKET_INVOICE_NOT_IN_PENNYLANE` or `TICKET_NO_MATCH_IN_TIME`) | 📥 (the matching is never shown) |
+| `FAILED` | Processing failed, the user must send it again (final) | error code (such as `RECEIPT_CREDIT_NOTE` or `PENNYLANE_UNAVAILABLE`, its text shown to the user, [decision 025](decisions/025-user-language.md)), invoice details if it got that far | ❌ |
 | `CANCELLED` | The user rejected the recap (final) | invoice details | 🚫 |
 | `DUPLICATE` | Already sent before (final) | — | 🔁 |
 
@@ -71,7 +71,7 @@ No reaction before the import: the conversation shows the progress
    ticket records its invoice details, `AWAITING_VALIDATION`, and the recap is
    sent as a reply (never rewritten, [decision 023](decisions/023-conversation-without-follow-up.md)); failure or
    rejection, or a recap that cannot be sent (the ticket could never be
-   answered) → `FAILED` with the issue, told as a reply (which also ends
+   answered) → `FAILED` with its error code, told as a reply (which also ends
    "is typing…"), then ❌ is shown.
 
 Rejected for now: a VAT rate that is not French or not printed (the invoice
@@ -118,7 +118,7 @@ silently: Pennylane and the database only, nothing to the user
      accountant, or Pennylane itself) → `MATCHED`;
    - **out of scope**: the invoice was deleted or archived in Pennylane, or
      10 days passed since its due date (or its import, when later) →
-     `MANUAL` with that issue;
+     `MANUAL` with that error code;
    - **awaiting a match**: the others.
 2. For those awaiting a match, the transactions of their payment windows
    (3 days before the issue date to 10 days after the due date) are listed.

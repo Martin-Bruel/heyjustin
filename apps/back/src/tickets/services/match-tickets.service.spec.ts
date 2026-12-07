@@ -141,7 +141,7 @@ describe('MatchTicketsService', () => {
 
       expect(stored.stored('t1')!.state).toMatchObject({
         status: 'MANUAL',
-        issue: 'invoice_not_in_pennylane',
+        errorCode: 'TICKET_INVOICE_NOT_IN_PENNYLANE',
       });
     });
 
@@ -156,7 +156,7 @@ describe('MatchTicketsService', () => {
       expect(status('recent')).toBe('PENDING_MATCH');
       expect(stored.stored('old')!.state).toMatchObject({
         status: 'MANUAL',
-        issue: 'no_match_in_time',
+        errorCode: 'TICKET_NO_MATCH_IN_TIME',
       });
     });
 
@@ -375,14 +375,16 @@ describe('MatchTicketsService', () => {
 
       await match();
 
-      expect(log).toHaveBeenCalledWith('Bank matching done', {
-        event: 'ticket.match.summary',
-        companyId: 'c1',
-        matched: 1,
-        noCandidate: 1,
-        undecided: 1,
-        contested: 0,
-      });
+      expect(log).toHaveBeenCalledWith(
+        'Bank matching done',
+        'ticket.match.summary',
+        {
+          matched: 1,
+          noCandidate: 1,
+          undecided: 1,
+          contested: 0,
+        },
+      );
       log.mockRestore();
     });
 

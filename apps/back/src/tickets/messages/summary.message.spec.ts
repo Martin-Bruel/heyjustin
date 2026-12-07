@@ -41,12 +41,13 @@ describe('the summary', () => {
     });
     ticket.recordInvoiceDetails(details);
     if (status === 'CANCELLED') ticket.cancel();
-    else if (status === 'FAILED') ticket.fail('Pennylane unavailable');
+    else if (status === 'FAILED') ticket.fail('PENNYLANE_UNAVAILABLE');
     else {
       ticket.startImport();
       ticket.recordPennylaneImport(new PennylaneInfo(1, 2, new Date()));
       if (status === 'MATCHED') ticket.matchTransaction();
-      if (status === 'MANUAL') ticket.requireManualMatching('no_match_in_time');
+      if (status === 'MANUAL')
+        ticket.requireManualMatching('TICKET_NO_MATCH_IN_TIME');
     }
     return ticket;
   };
@@ -91,7 +92,7 @@ describe('the summary', () => {
       caption: null,
       state: {
         status: 'FAILED',
-        issue: 'Could not read the receipt',
+        errorCode: 'TICKET_READING_UNEXPECTED',
         invoiceDetails: null,
       },
       displayedReaction: 'FAILED',

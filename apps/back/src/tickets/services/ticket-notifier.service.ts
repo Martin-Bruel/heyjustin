@@ -76,20 +76,20 @@ export class TicketNotifierService {
    * wait for the recap (decision 023). Best-effort, never throws: the
    * reaction still shows it.
    */
-  async reportIssue(ticket: Ticket): Promise<void> {
+  async reportFailure(ticket: Ticket): Promise<void> {
     const { state } = ticket;
     if (state.status !== 'FAILED') return;
     try {
       await this.messagingGateway.send({
         channel: ticket.source.channel,
         recipientId: await this.recipientOf(ticket),
-        text: formatProcessingFailure(state.issue),
+        text: formatProcessingFailure(state.errorCode),
         replyToMessageId: ticket.source.messageId,
       });
     } catch (error) {
       this.logger.failure(
-        'Issue not reported',
-        TICKET_LOG_EVENTS.issueNotReported,
+        'Failure not reported',
+        TICKET_LOG_EVENTS.failureNotReported,
         error,
       );
     }
@@ -111,9 +111,10 @@ export class TicketNotifierService {
       replyToMessageId: ticket.source.messageId,
       buttons: ValidationButton.recapButtons(ticket.id),
     });
-    this.logger.log('Validation requested', {
-      event: TICKET_LOG_EVENTS.validationRequested,
-    });
+    this.logger.log(
+      'Validation requested',
+      TICKET_LOG_EVENTS.validationRequested,
+    );
   }
 
   /**

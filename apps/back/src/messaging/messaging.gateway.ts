@@ -45,15 +45,18 @@ export class MessagingGateway {
       strategy.listen((message) =>
         this.deliver(
           {
-            flow: 'message',
+            type: 'message',
             channel: message.channel,
             messageId: message.messageId,
           },
           () => {
-            this.logger.debug('Message received', {
-              event: MESSAGING_LOG_EVENTS.messageReceived,
-              attachmentCount: message.attachments.length,
-            });
+            this.logger.debug(
+              'Message received',
+              MESSAGING_LOG_EVENTS.messageReceived,
+              {
+                attachmentCount: message.attachments.length,
+              },
+            );
             return handler(message);
           },
         ),
@@ -66,11 +69,12 @@ export class MessagingGateway {
     for (const strategy of this.byChannel.values()) {
       strategy.listenToClicks((click) =>
         this.deliver(
-          { flow: 'click', channel: click.channel, messageId: click.messageId },
+          { type: 'click', channel: click.channel, messageId: click.messageId },
           () => {
-            this.logger.debug('Button clicked', {
-              event: MESSAGING_LOG_EVENTS.buttonClicked,
-            });
+            this.logger.debug(
+              'Button clicked',
+              MESSAGING_LOG_EVENTS.buttonClicked,
+            );
             return handler(click);
           },
         ),
@@ -104,7 +108,7 @@ export class MessagingGateway {
 
   /**
    * Entry point of every received message or click: opens its log context
-   * (every log of the flow carries flow, channel and messageId) and logs
+   * (every log of the flow carries its type, channel and messageId) and logs
    * whatever the handler did not handle, the same way for every channel.
    */
   private deliver(
@@ -115,9 +119,13 @@ export class MessagingGateway {
       try {
         await handle();
       } catch (error) {
-        this.logger.error('Message handler failed', error, {
-          event: MESSAGING_LOG_EVENTS.handlerFailed,
-        });
+        this.logger.error(
+          'Message handler failed',
+          MESSAGING_LOG_EVENTS.handlerFailed,
+          {
+            error,
+          },
+        );
       }
     });
   }

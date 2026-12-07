@@ -7,14 +7,14 @@ export const TICKET_LOG_EVENTS = {
   messageRejected: 'ticket.message.rejected',
   duplicateDelivery: 'ticket.duplicate_delivery',
   created: 'ticket.created',
-  /** every saved status change; `issue` when FAILED or MANUAL */
+  /** every saved status change; `errorCode` when FAILED or MANUAL */
   statusChanged: 'ticket.status.changed',
   /** an unknown error while extracting: an incident */
   extractionFailed: 'ticket.extraction.failed',
   /** the "is typing…" indicator failed; the flow went on */
   processingNotShown: 'ticket.processing.not_shown',
   /** the FAILED reply could not be sent; the reaction still shows it */
-  issueNotReported: 'ticket.issue.not_reported',
+  failureNotReported: 'ticket.failure.not_reported',
   validationRequested: 'ticket.validation.requested',
   /** the recap could not be sent: the ticket is FAILED (it could never be answered) */
   recapNotSent: 'ticket.recap.not_sent',

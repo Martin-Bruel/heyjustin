@@ -2,7 +2,8 @@ import type { InvoiceDetails } from './invoice-details.js';
 import type { SourceMessage } from './source-message.js';
 import type { PennylaneInfo } from './pennylane-info.js';
 import type {
-  ManualMatchingIssue,
+  FailureCode,
+  ManualMatchingCode,
   TicketState,
   TicketStateOf,
   TicketStatus,
@@ -198,19 +199,24 @@ export class Ticket {
   }
 
   /** No transaction found: the invoice has to be matched by hand in Pennylane. */
-  requireManualMatching(issue: ManualMatchingIssue) {
+  requireManualMatching(errorCode: ManualMatchingCode) {
     const { invoiceDetails, pennylaneInfo } = this.stateAllowing(
       'requireManualMatching',
     );
-    this._state = { status: 'MANUAL', invoiceDetails, pennylaneInfo, issue };
+    this._state = {
+      status: 'MANUAL',
+      invoiceDetails,
+      pennylaneInfo,
+      errorCode,
+    };
   }
 
   /** Processing failed, the user has to send the document again. */
-  fail(issue: string) {
+  fail(errorCode: FailureCode) {
     const state = this.stateAllowing('fail');
     this._state = {
       status: 'FAILED',
-      issue,
+      errorCode,
       // keep the invoice details, if the failure happened after the reading
       invoiceDetails: state.status === 'RECEIVED' ? null : state.invoiceDetails,
     };

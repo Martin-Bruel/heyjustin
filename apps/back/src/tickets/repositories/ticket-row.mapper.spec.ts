@@ -70,30 +70,38 @@ describe('ticket row mapper', () => {
     expect(toTicket(asRow(ticket)).state).toEqual(ticket.state);
   });
 
-  it('round-trips a MANUAL ticket with its issue', () => {
+  it('round-trips a MANUAL ticket with its error code', () => {
     const ticket = newTicket();
     ticket.recordInvoiceDetails(invoiceDetails);
     ticket.startImport();
     ticket.recordPennylaneImport(pennylaneInfo);
-    ticket.requireManualMatching('no_match_in_time');
+    ticket.requireManualMatching('TICKET_NO_MATCH_IN_TIME');
 
     const row = asRow(ticket);
-    expect(row.issue).toBe('no_match_in_time');
+    expect(row.errorCode).toBe('TICKET_NO_MATCH_IN_TIME');
     expect(toTicket(row).state).toEqual(ticket.state);
-    expect(() => toTicket({ ...row, issue: 'Pennylane unavailable' })).toThrow(
-      /not a manual matching issue/,
+    expect(() =>
+      toTicket({ ...row, errorCode: 'PENNYLANE_UNAVAILABLE' }),
+    ).toThrow(
+      /status MANUAL but errorCode "PENNYLANE_UNAVAILABLE" is not one of its codes/,
     );
   });
 
   it('round-trips a FAILED ticket, with or without invoiceDetails', () => {
     const early = newTicket();
-    early.fail('unreadable');
+    early.fail('RECEIPT_UNREADABLE');
     expect(toTicket(asRow(early)).state).toEqual(early.state);
 
     const late = newTicket();
     late.recordInvoiceDetails(invoiceDetails);
-    late.fail('pennylane down');
-    expect(toTicket(asRow(late)).state).toEqual(late.state);
+    late.fail('PENNYLANE_UNAVAILABLE');
+    const row = asRow(late);
+    expect(row.errorCode).toBe('PENNYLANE_UNAVAILABLE');
+    expect(toTicket(row).state).toEqual(late.state);
+    // a text, not a code
+    expect(() =>
+      toTicket({ ...row, errorCode: 'Pennylane unavailable' }),
+    ).toThrow(/status FAILED but errorCode "Pennylane unavailable"/);
   });
 
   it('rejects a row whose columns do not match its status', () => {

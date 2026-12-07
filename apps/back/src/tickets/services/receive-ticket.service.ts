@@ -15,10 +15,6 @@ import { TICKET_LOG_EVENTS } from '../ticket-log-events.js';
 import { TicketNotifierService } from './ticket-notifier.service.js';
 import { TicketReactionService } from './ticket-reaction.service.js';
 
-/** Issues kept on the ticket: fixed, no data. */
-const READING_FAILED = 'Could not read the receipt';
-const RECAP_NOT_SENT = 'Could not send the recap';
-
 /**
  * A receipt received on a messaging channel. Its file is downloaded only
  * once the message is known to be new (a channel may deliver it twice).
@@ -33,7 +29,7 @@ export type IncomingDocument = {
  * Entry point of the ticket flow: turns a received document into a ticket,
  * reads the receipt (its invoice details, supplier included), then asks the
  * user to validate them. The user sees "is typing…" meanwhile. On failure,
- * the ticket is marked FAILED and the user gets the issue as a reply, then ❌.
+ * the ticket is marked FAILED and the user is told why as a reply, then ❌.
  *
  * The sender is already identified (unknown senders never reach tickets).
  * Runs the whole flow (including the AI call) before returning: callers must
@@ -60,10 +56,12 @@ export class ReceiveTicketService {
     );
     if (alreadyReceivedTicket) {
       // same message delivered again by the channel
-      this.logger.log('Message already received, ignored', {
-        event: TICKET_LOG_EVENTS.duplicateDelivery,
-        ticketId: alreadyReceivedTicket.id,
-      });
+      // the message's ticket, created at its first delivery
+      assignLogContext({ ticketId: alreadyReceivedTicket.id });
+      this.logger.log(
+        'Message already received, ignored',
+        TICKET_LOG_EVENTS.duplicateDelivery,
+      );
       return null;
     }
 
@@ -77,8 +75,7 @@ export class ReceiveTicketService {
     const file = await document.downloadFile();
     await this.ticketRepository.add(ticket, file);
     assignLogContext({ ticketId: ticket.id });
-    this.logger.log('Ticket created', {
-      event: TICKET_LOG_EVENTS.created,
+    this.logger.log('Ticket created', TICKET_LOG_EVENTS.created, {
       status: ticket.status,
       mimeType: file.mimeType,
       sizeBytes: file.data.length,
@@ -95,15 +92,20 @@ export class ReceiveTicketService {
       );
       ticket.recordInvoiceDetails(new InvoiceDetails(extraction));
     } catch (error) {
-      // kept on the ticket and told to the user: a known issue, never the
-      // text of an unknown error (an incident, logged as such)
+      // kept on the ticket and told to the user: the code of a known
+      // failure, never the text of an unknown error (an incident, logged as
+      // such)
       const isKnownFailure = error instanceof ReceiptReadingError;
       if (!isKnownFailure) {
-        this.logger.error('Extraction failed', error, {
-          event: TICKET_LOG_EVENTS.extractionFailed,
-        });
+        this.logger.error(
+          'Extraction failed',
+          TICKET_LOG_EVENTS.extractionFailed,
+          {
+            error,
+          },
+        );
       }
-      ticket.fail(isKnownFailure ? error.message : READING_FAILED);
+      ticket.fail(isKnownFailure ? error.code : 'TICKET_READING_UNEXPECTED');
     } finally {
       processing.abort();
     }
@@ -125,13 +127,13 @@ export class ReceiveTicketService {
           error,
         );
         // without a recap the ticket could never be answered
-        ticket.fail(RECAP_NOT_SENT);
+        ticket.fail('TICKET_RECAP_NOT_SENT');
         await this.ticketRepository.save(ticket);
       }
     }
     if (ticket.status === 'FAILED') {
       // a message ends "is typing…" at once, and says why
-      await this.ticketNotifierService.reportIssue(ticket);
+      await this.ticketNotifierService.reportFailure(ticket);
     }
     await this.ticketReactionService.syncReaction(ticket);
 

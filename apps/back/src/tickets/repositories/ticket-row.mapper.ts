@@ -3,10 +3,11 @@ import { InvoiceDetails } from '../models/invoice-details.js';
 import { PennylaneInfo } from '../models/pennylane-info.js';
 import { SourceMessage } from '../models/source-message.js';
 import { Ticket } from '../models/ticket.js';
-import type {
-  ManualMatchingIssue,
-  TicketStateOf,
-  TicketStatus,
+import {
+  FAILURE_CODES,
+  type ManualMatchingCode,
+  type TicketStateOf,
+  type TicketStatus,
 } from '../models/ticket-state.js';
 import { InconsistentTicketRowError } from './inconsistent-ticket-row.error.js';
 
@@ -52,9 +53,9 @@ export function toTicketRow(ticket: Ticket) {
     pennylaneInvoiceId: toBigInt(pennylaneInfo?.invoiceId),
     importedAt: pennylaneInfo?.importedAt ?? null,
 
-    issue:
+    errorCode:
       state.status === 'FAILED' || state.status === 'MANUAL'
-        ? state.issue
+        ? state.errorCode
         : null,
   } satisfies Prisma.TicketUncheckedCreateInput;
 }
@@ -106,12 +107,12 @@ const STATE_BUILDERS: StateBuilders = {
   MANUAL: (row) => ({
     status: 'MANUAL',
     ...importFieldsOf(row),
-    issue: manualMatchingIssueOf(row),
+    errorCode: errorCodeAmong(row, MANUAL_MATCHING_CODES),
   }),
   MATCHED: (row) => ({ status: 'MATCHED', ...importFieldsOf(row) }),
   FAILED: (row) => ({
     status: 'FAILED',
-    issue: required(row, 'issue'),
+    errorCode: errorCodeAmong(row, FAILURE_CODES),
     // a ticket can fail before or after the reading
     invoiceDetails: row.totalCents === null ? null : invoiceDetailsOf(row),
   }),
@@ -149,23 +150,25 @@ function toBigInt(id: number | null | undefined): bigint | null {
   return id === null || id === undefined ? null : BigInt(id);
 }
 
-const MANUAL_MATCHING_ISSUES: readonly ManualMatchingIssue[] = [
-  'invoice_not_in_pennylane',
-  'no_match_in_time',
+const MANUAL_MATCHING_CODES: readonly ManualMatchingCode[] = [
+  'TICKET_INVOICE_NOT_IN_PENNYLANE',
+  'TICKET_NO_MATCH_IN_TIME',
 ];
 
-function manualMatchingIssueOf(row: TicketRow): ManualMatchingIssue {
-  const issue = required(row, 'issue');
-  const manualMatchingIssue = MANUAL_MATCHING_ISSUES.find(
-    (known) => known === issue,
-  );
-  if (!manualMatchingIssue) {
+/** The row's error code, one of the codes of its status (`knownCodes`). */
+function errorCodeAmong<Code extends string>(
+  row: TicketRow,
+  knownCodes: readonly Code[],
+): Code {
+  const errorCode = required(row, 'errorCode');
+  const knownCode = knownCodes.find((known) => known === errorCode);
+  if (!knownCode) {
     throw new InconsistentTicketRowError(
       row.id,
-      `status ${row.status} but issue is not a manual matching issue`,
+      `status ${row.status} but errorCode "${errorCode}" is not one of its codes`,
     );
   }
-  return manualMatchingIssue;
+  return knownCode;
 }
 
 function required<K extends keyof TicketRow>(

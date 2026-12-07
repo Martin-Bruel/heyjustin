@@ -69,9 +69,12 @@ export class UserMessagesService {
    * insisting stranger in the logs, not to know who it is.
    */
   private logUnknownSender(senderId: string): void {
-    this.logger.log('Message from an unknown sender ignored', {
-      event: USER_LOG_EVENTS.unknownSender,
-      senderIdLast4: senderId.slice(-4),
-    });
+    this.logger.log(
+      'Message from an unknown sender ignored',
+      USER_LOG_EVENTS.unknownSender,
+      {
+        senderIdLast4: senderId.slice(-4),
+      },
+    );
   }
 }

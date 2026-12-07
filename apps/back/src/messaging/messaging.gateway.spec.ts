@@ -112,7 +112,7 @@ describe('MessagingGateway', () => {
     });
 
     expect(contexts).toEqual([
-      { flow: 'message', channel: 'DISCORD', messageId: 'm1' },
+      { type: 'message', channel: 'DISCORD', messageId: 'm1' },
     ]);
   });
 
@@ -135,7 +135,7 @@ describe('MessagingGateway', () => {
     expect(received).toEqual([
       {
         click,
-        context: { flow: 'click', channel: 'DISCORD', messageId: 'recap-1' },
+        context: { type: 'click', channel: 'DISCORD', messageId: 'recap-1' },
       },
     ]);
   });

@@ -52,7 +52,7 @@ function setup() {
   /** Simulates a message arriving on the gateway, which opens the log context. */
   const deliver = (senderId: string) =>
     runInLogContext(
-      { flow: 'message', channel: 'DISCORD', messageId: 'm1' },
+      { type: 'message', channel: 'DISCORD', messageId: 'm1' },
       () =>
         gatewayHandler!({
           channel: 'DISCORD',
@@ -88,7 +88,7 @@ describe('UserMessagesService', () => {
     expect(received[0][1]).toBe(alice);
     // the rest of the flow logs with the user's ids
     expect(contexts[0]).toEqual({
-      flow: 'message',
+      type: 'message',
       channel: 'DISCORD',
       messageId: 'm1',
       userId: 'u1',
@@ -105,7 +105,8 @@ describe('UserMessagesService', () => {
     expect(received).toEqual([]);
     expect(logs).toHaveBeenCalledWith(
       'Message from an unknown sender ignored',
-      expect.objectContaining({ senderIdLast4: '5678' }),
+      'users.sender.unknown',
+      { senderIdLast4: '5678' },
     );
     expect(JSON.stringify(logs.mock.calls)).not.toContain('33612345678');
     logs.mockRestore();

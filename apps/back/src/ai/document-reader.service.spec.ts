@@ -9,7 +9,13 @@ import {
   type AiDocument,
   DocumentReaderService,
 } from './document-reader.service.js';
-import { DocumentReadError } from './errors/document-read.error.js';
+import {
+  DocumentReadError,
+  DocumentReadInvalidAnswerError,
+  DocumentReadProviderUnavailableError,
+  DocumentReadRequestRejectedError,
+  DocumentReadUnsupportedTypeError,
+} from './errors/document-read.error.js';
 
 const document: AiDocument = {
   data: Buffer.from('jpeg bytes'),
@@ -97,6 +103,7 @@ describe('DocumentReaderService', () => {
     const error = await rejectionOf(read(reader));
 
     expect(error).toBeInstanceOf(DocumentReadError);
+    expect(error).toBeInstanceOf(DocumentReadInvalidAnswerError);
     expect(error.message).toBe('AI answer did not match the expected format');
   });
 
@@ -114,22 +121,28 @@ describe('DocumentReaderService', () => {
     await rejectionOf(read(reader));
 
     expect(model.calls).toHaveLength(1); // not retried
-    expect(warn).toHaveBeenCalledWith('AI answer did not match the schema', {
-      event: 'ai.document.invalid_answer',
-      label: 'test-reading',
-      finishReason: 'stop',
-      inputTokens: 10,
-      outputTokens: 10,
-      reasoningTokens: 0,
-      validation:
-        'supplierName: Invalid input: expected string, received undefined',
-    });
+    expect(warn).toHaveBeenCalledWith(
+      'AI answer did not match the schema',
+      'ai.document.invalid_answer',
+      {
+        label: 'test-reading',
+        finishReason: 'stop',
+        inputTokens: 10,
+        outputTokens: 10,
+        reasoningTokens: 0,
+        validation:
+          'supplierName: Invalid input: expected string, received undefined',
+      },
+    );
     expect(JSON.stringify(warn.mock.calls)).not.toContain('Acme');
-    expect(debug).toHaveBeenCalledWith('AI invalid answer', {
-      event: 'ai.document.answer',
-      label: 'test-reading',
-      answer: '{"supplier":"Acme, 12 rue X"}',
-    });
+    expect(debug).toHaveBeenCalledWith(
+      'AI invalid answer',
+      'ai.document.answer',
+      {
+        label: 'test-reading',
+        answer: '{"supplier":"Acme, 12 rue X"}',
+      },
+    );
   });
 
   it('logs each reading at debug: the document kind and size, then the answer', async () => {
@@ -143,8 +156,8 @@ describe('DocumentReaderService', () => {
     expect(debug.mock.calls).toEqual([
       [
         'AI document reading started',
+        'ai.document.read_started',
         {
-          event: 'ai.document.read_started',
           label: 'test-reading',
           mimeType: 'image/jpeg',
           sizeBytes: 10,
@@ -153,8 +166,8 @@ describe('DocumentReaderService', () => {
       ],
       [
         'AI document answer',
+        'ai.document.answer',
         {
-          event: 'ai.document.answer',
           label: 'test-reading',
           finishReason: 'stop',
           answer: '{"supplierName":"Acme"}',
@@ -169,21 +182,24 @@ describe('DocumentReaderService', () => {
 
     const error = await rejectionOf(read(reader));
 
-    expect(error.message).toBe('AI provider unavailable');
-    expect(logError).toHaveBeenCalledWith('AI document reading failed', {
-      event: 'ai.document.read_failed',
-      label: 'test-reading',
-      attempts: [
-        {
-          modelId: 'fake-model',
-          error: 'AI_APICallError',
-          status: 500,
-          retryable: true,
-          endpoint: 'fake-provider.test/v1/messages',
-          providerError: undefined,
-        },
-      ],
-    });
+    expect(error).toBeInstanceOf(DocumentReadProviderUnavailableError);
+    expect(logError).toHaveBeenCalledWith(
+      'AI document reading failed',
+      'ai.document.read_failed',
+      {
+        label: 'test-reading',
+        attempts: [
+          {
+            modelId: 'fake-model',
+            error: 'AI_APICallError',
+            status: 500,
+            retryable: true,
+            endpoint: 'fake-provider.test/v1/messages',
+            providerError: undefined,
+          },
+        ],
+      },
+    );
   });
 
   it('logs only the code and message of a rejection at error level', async () => {
@@ -205,7 +221,7 @@ describe('DocumentReaderService', () => {
 
     const error = await rejectionOf(read(reader));
 
-    expect(error.message).toBe('AI provider rejected the request');
+    expect(error).toBeInstanceOf(DocumentReadRequestRejectedError);
     expect(attemptsLogged(logError)[0]).toMatchObject({
       status: 400,
       retryable: false,
@@ -263,9 +279,7 @@ describe('DocumentReaderService', () => {
 
     const error = await rejectionOf(read(reader));
 
-    expect(error.message).toBe(
-      'Document type not supported by the AI provider',
-    );
+    expect(error).toBeInstanceOf(DocumentReadUnsupportedTypeError);
   });
 });
 
@@ -282,7 +296,7 @@ function badRequest(body: unknown): APICallError {
 }
 
 function attemptsLogged(logError: ReturnType<typeof silenceErrors>) {
-  return (logError.mock.calls[0][1] as { attempts: object[] }).attempts;
+  return (logError.mock.calls[0][2] as { attempts: object[] }).attempts;
 }
 
 function silenceErrors() {

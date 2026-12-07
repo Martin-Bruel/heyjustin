@@ -65,20 +65,23 @@ export class TicketMessageHandler implements OnModuleInit {
         return;
       }
       // any other text: not a receipt
-      this.logger.debug('Message without file ignored', {
-        event: TICKET_LOG_EVENTS.messageIgnored,
-        reason: 'no_file',
-      });
+      this.logger.debug(
+        'Message without file ignored',
+        TICKET_LOG_EVENTS.messageIgnored,
+      );
       return;
     }
 
     // fail fast: one file per message, whatever its type
     if (message.attachments.length > 1) {
-      this.logger.log('Message with several files rejected', {
-        event: TICKET_LOG_EVENTS.messageRejected,
-        reason: 'several_files',
-        fileCount: message.attachments.length,
-      });
+      this.logger.log(
+        'Message with several files rejected',
+        TICKET_LOG_EVENTS.messageRejected,
+        {
+          reason: 'several_files',
+          fileCount: message.attachments.length,
+        },
+      );
       await this.ticketNotifierService.askOneReceiptPerMessage(
         sourceMessage,
         sender,
@@ -90,11 +93,14 @@ export class TicketMessageHandler implements OnModuleInit {
     const [attachment] = message.attachments;
     const { contentType } = attachment;
     if (!contentType || !SUPPORTED_RECEIPT_TYPES.has(contentType)) {
-      this.logger.log('File in an unsupported format rejected', {
-        event: TICKET_LOG_EVENTS.messageRejected,
-        reason: 'unsupported_file',
-        mimeType: contentType,
-      });
+      this.logger.log(
+        'File in an unsupported format rejected',
+        TICKET_LOG_EVENTS.messageRejected,
+        {
+          reason: 'unsupported_file',
+          mimeType: contentType,
+        },
+      );
       await this.ticketNotifierService.askSupportedFile(sourceMessage, sender);
       return;
     }

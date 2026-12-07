@@ -36,8 +36,7 @@ import { DocumentReaderService } from './document-reader.service.js';
           },
           // usage only (tokens, duration, model): prompts and answers hold customers' data
           onUsage: (event) =>
-            logger.log('AI model called', {
-              event: AI_LOG_EVENTS.modelCalled,
+            logger.log('AI model called', AI_LOG_EVENTS.modelCalled, {
               label: event.label,
               provider: event.model.provider,
               modelId: event.model.modelId,

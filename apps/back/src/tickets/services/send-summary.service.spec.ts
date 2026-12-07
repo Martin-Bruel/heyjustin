@@ -167,7 +167,8 @@ describe('SendSummaryService', () => {
     expect(lastSummaryAt.get(alice.id)).toEqual(daysAgo(5));
     expect(warn).toHaveBeenCalledWith(
       'Summary not sent',
-      expect.objectContaining({ event: TICKET_LOG_EVENTS.summaryNotSent }),
+      TICKET_LOG_EVENTS.summaryNotSent,
+      expect.anything(),
     );
   });
 });

@@ -197,8 +197,7 @@ export class PennylaneClient {
       throw new PennylaneUnavailableError();
     }
     // the path only: the query can hold a supplier name
-    this.logger.debug('Pennylane request', {
-      event: PENNYLANE_LOG_EVENTS.request,
+    this.logger.debug('Pennylane request', PENNYLANE_LOG_EVENTS.request, {
       method,
       path,
       status: response.status,
@@ -234,12 +233,15 @@ export class PennylaneClient {
   }
 
   private logRetry(attempt: number, error: unknown, waitMs: number): void {
-    this.logger.warn('Pennylane request retried', {
-      event: PENNYLANE_LOG_EVENTS.retried,
-      ...(error instanceof PennylaneError ? { error: error.toLog() } : {}),
-      attempt,
-      waitMs,
-    });
+    this.logger.warn(
+      'Pennylane request retried',
+      PENNYLANE_LOG_EVENTS.retried,
+      {
+        error,
+        attempt,
+        waitMs,
+      },
+    );
   }
 
   private urlOf(request: PennylaneRequest): URL {

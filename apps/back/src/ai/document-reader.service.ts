@@ -19,8 +19,13 @@ import {
 import { AI_LOG_EVENTS } from './ai-log-events.js';
 import { AI_MODELS } from './ai-models.js';
 import {
-  DocumentReadError,
-  type DocumentReadFailure,
+  DocumentReadBudgetExceededError,
+  type DocumentReadError,
+  DocumentReadInvalidAnswerError,
+  DocumentReadProviderUnavailableError,
+  DocumentReadRequestRejectedError,
+  DocumentReadUnexpectedError,
+  DocumentReadUnsupportedTypeError,
 } from './errors/document-read.error.js';
 
 /** A file to read: an image or a PDF. */
@@ -63,13 +68,16 @@ export class DocumentReaderService {
     request: ReadDocumentRequest<S>,
   ): Promise<InferSchemaOutput<S>> {
     const { document } = request;
-    this.logger.debug('AI document reading started', {
-      event: AI_LOG_EVENTS.readStarted,
-      label: request.label,
-      mimeType: document.mimeType,
-      sizeBytes: document.data.length,
-      contextLength: request.context?.length ?? 0,
-    });
+    this.logger.debug(
+      'AI document reading started',
+      AI_LOG_EVENTS.readStarted,
+      {
+        label: request.label,
+        mimeType: document.mimeType,
+        sizeBytes: document.data.length,
+        contextLength: request.context?.length ?? 0,
+      },
+    );
     try {
       const { object, text, finishReason } =
         await this.aiService.generateObject({
@@ -106,8 +114,7 @@ export class DocumentReaderService {
           maxOutputTokens: 10_000,
         });
       // debug only: the answer holds the document's data
-      this.logger.debug('AI document answer', {
-        event: AI_LOG_EVENTS.answer,
+      this.logger.debug('AI document answer', AI_LOG_EVENTS.answer, {
         label: request.label,
         finishReason,
         answer: truncate(text),
@@ -128,13 +135,15 @@ export class DocumentReaderService {
       // not retried (the same request would give the same answer): our
       // schema or prompt needs a fix. The validation issues name fields and
       // expected types; the answer itself only goes to debug.
-      this.logger.warn('AI answer did not match the schema', {
-        event: AI_LOG_EVENTS.invalidAnswer,
-        label,
-        ...invalidAnswerDetails(error),
-      });
-      this.logger.debug('AI invalid answer', {
-        event: AI_LOG_EVENTS.answer,
+      this.logger.warn(
+        'AI answer did not match the schema',
+        AI_LOG_EVENTS.invalidAnswer,
+        {
+          label,
+          ...invalidAnswerDetails(error),
+        },
+      );
+      this.logger.debug('AI invalid answer', AI_LOG_EVENTS.answer, {
         label,
         answer: truncate(error.text),
       });
@@ -152,34 +161,36 @@ export class DocumentReaderService {
             error: attempt.error,
           }))
         : [{ modelId: undefined, error }];
-    this.logger.error('AI document reading failed', {
-      event: AI_LOG_EVENTS.readFailed,
+    this.logger.error('AI document reading failed', AI_LOG_EVENTS.readFailed, {
       label,
       attempts: failures.map((failure) => ({
         modelId: failure.modelId,
         ...describeFailure(failure.error),
       })),
     });
-    this.logger.debug('AI provider error bodies', {
-      event: AI_LOG_EVENTS.providerErrorBody,
-      label,
-      bodies: failures.map((failure) => providerBodyOf(failure.error)),
-    });
+    this.logger.debug(
+      'AI provider error bodies',
+      AI_LOG_EVENTS.providerErrorBody,
+      {
+        label,
+        bodies: failures.map((failure) => providerBodyOf(failure.error)),
+      },
+    );
   }
 }
 
 /** The failure the callers see, with a fixed message. */
 function toReadError(error: unknown): DocumentReadError {
   if (error instanceof AiOutputError) {
-    return new DocumentReadError('invalidAnswer');
+    return new DocumentReadInvalidAnswerError();
   }
   if (error instanceof AiBudgetExceededError) {
-    return new DocumentReadError('budgetExceeded');
+    return new DocumentReadBudgetExceededError();
   }
   if (error instanceof AiModelError) {
-    return new DocumentReadError(failureOf(error.attempts.at(-1)?.error));
+    return toModelReadError(error.attempts.at(-1)?.error);
   }
-  return new DocumentReadError('unexpected');
+  return new DocumentReadUnexpectedError();
 }
 
 const MAX_LOGGED_TEXT = 1_000;
@@ -192,21 +203,28 @@ const CALLER_MISTAKES = new Set([
   'AI_MessageConversionError',
 ]);
 
-/** The reason of a call that failed on every attempt, from its last error. */
-function failureOf(error: unknown): DocumentReadFailure {
+/** The failure of a call that failed on every attempt, from its last error. */
+function toModelReadError(lastAttemptError: unknown): DocumentReadError {
   // timeouts, open circuit, 5xx, 429, network: the provider, not the request
-  if (error instanceof ResilienceError) return 'providerUnavailable';
-  if (APICallError.isInstance(error)) {
-    return error.isRetryable ? 'providerUnavailable' : 'requestRejected';
+  if (lastAttemptError instanceof ResilienceError) {
+    return new DocumentReadProviderUnavailableError();
+  }
+  if (APICallError.isInstance(lastAttemptError)) {
+    return lastAttemptError.isRetryable
+      ? new DocumentReadProviderUnavailableError()
+      : new DocumentReadRequestRejectedError();
   }
   // e.g. a PDF sent to a server that only reads images
-  if (UnsupportedFunctionalityError.isInstance(error)) {
-    return 'unsupportedDocument';
+  if (UnsupportedFunctionalityError.isInstance(lastAttemptError)) {
+    return new DocumentReadUnsupportedTypeError();
   }
-  if (error instanceof Error && CALLER_MISTAKES.has(error.name)) {
-    return 'requestRejected';
+  if (
+    lastAttemptError instanceof Error &&
+    CALLER_MISTAKES.has(lastAttemptError.name)
+  ) {
+    return new DocumentReadRequestRejectedError();
   }
-  return 'unexpected';
+  return new DocumentReadUnexpectedError();
 }
 
 /**
