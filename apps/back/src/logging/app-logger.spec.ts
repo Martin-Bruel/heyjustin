@@ -91,6 +91,24 @@ describe('AppLogger', () => {
 
       expect(output).not.toContain('33612345678');
     });
+
+    it('writes an expected error as its toLog, without its stack', async () => {
+      const output = await captureLogs('pretty', () =>
+        logger.warn('Pennylane down', 'x.down', { error: new AppDownError() }),
+      );
+
+      expect(output).toContain("code: 'APP_DOWN'");
+      expect(output).not.toContain('at ');
+    });
+
+    it('writes a bug with its stack', async () => {
+      const output = await captureLogs('pretty', () =>
+        logger.error('Bug', 'x.bug', { error: new TypeError('undefined') }),
+      );
+
+      expect(output).toContain('TypeError: undefined');
+      expect(output).toContain('app-logger.spec.ts');
+    });
   });
 
   describe('json format', () => {

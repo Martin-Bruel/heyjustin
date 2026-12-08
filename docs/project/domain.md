@@ -168,7 +168,7 @@ exposes its public API in `index.ts`.
 | Channel | Inbound | Status |
 |---|---|---|
 | Discord | Bot connected to the Discord Gateway (websocket), direct messages | Implemented |
-| WhatsApp | Meta webhook (HTTP, signature guard), one media per message | Not yet |
+| WhatsApp | Meta webhook (HTTP, signature guard), one media per message ([028](decisions/028-whatsapp-channel.md)) | Implemented, answers only |
 
 ## Environment
 

@@ -55,22 +55,26 @@ export class AppLogger extends ConsoleLogger {
     errorStack?: unknown,
     params?: Record<string, any>,
   ): void {
+    const { event = NEST_EVENT, payload = {}, ...others } = params ?? {};
     if (!this.json) {
-      // readable: the event and payload as passed
+      // readable: the event and payload as passed, but an expected error as
+      // what it says (toLog), the same as in JSON: a stack only for a bug
+      const { error } = payload as { error?: unknown };
       super.printMessages(
         messages,
         context,
         logLevel,
         writeStreamType,
         errorStack,
-        params,
+        isLoggableError(error)
+          ? { ...params, payload: { ...payload, error: error.toLog() } }
+          : params,
       );
       return;
     }
     // A field passed outside `event` and `payload` (a direct call to Nest's
     // logger) goes into the payload: the root never changes. The error is
     // serialized before the redaction (in super), which then masks it too.
-    const { event = NEST_EVENT, payload = {}, ...others } = params ?? {};
     const { error, ...fields } = { ...others, ...payload };
     super.printMessages(
       messages,

@@ -9,4 +9,10 @@ export const MESSAGING_LOG_EVENTS = {
   messageReceived: 'messaging.message.received',
   buttonClicked: 'messaging.button.clicked',
   handlerFailed: 'messaging.message.handler_failed',
+  /** accepted by the app, then not delivered (WhatsApp's `failed` status) */
+  deliveryFailed: 'messaging.message.delivery_failed',
+  /** a webhook call not signed by the app: refused */
+  webhookRejected: 'messaging.webhook.rejected',
+  /** a signed notification we cannot read: ignored */
+  webhookUnreadable: 'messaging.webhook.unreadable',
 } as const;

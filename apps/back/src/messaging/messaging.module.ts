@@ -4,6 +4,8 @@ import type { ChannelStrategy } from './channel-strategy.js';
 import { DiscordModule } from './discord/discord.module.js';
 import { DiscordStrategy } from './discord/discord.strategy.js';
 import { MessagingGateway } from './messaging.gateway.js';
+import { WhatsAppModule } from './whatsapp/whatsapp.module.js';
+import { WhatsAppStrategy } from './whatsapp/whatsapp.strategy.js';
 
 /** A channel is enabled when its variable is set and not empty. */
 const isSet = (name: string) => (env: NodeJS.ProcessEnv) =>
@@ -24,7 +26,10 @@ const isSet = (name: string) => (env: NodeJS.ProcessEnv) =>
 @Module({
   imports: [
     ConditionalModule.registerWhen(DiscordModule, isSet('DISCORD_BOT_TOKEN')),
-    // TODO: ConditionalModule.registerWhen(WhatsAppModule, isSet('WHATSAPP_ACCESS_TOKEN')),
+    ConditionalModule.registerWhen(
+      WhatsAppModule,
+      isSet('WHATSAPP_ACCESS_TOKEN'),
+    ),
   ],
   providers: [
     {
@@ -33,13 +38,16 @@ const isSet = (name: string) => (env: NodeJS.ProcessEnv) =>
         const enabled = strategies.filter((strategy) => strategy !== undefined);
         if (enabled.length === 0) {
           throw new Error(
-            'No messaging channel configured: set DISCORD_BOT_TOKEN (Discord).',
+            'No messaging channel configured: set DISCORD_BOT_TOKEN (Discord) or WHATSAPP_ACCESS_TOKEN (WhatsApp).',
           );
         }
         return new MessagingGateway(enabled);
       },
       // optional: undefined when the channel module is not loaded
-      inject: [{ token: DiscordStrategy, optional: true }],
+      inject: [
+        { token: DiscordStrategy, optional: true },
+        { token: WhatsAppStrategy, optional: true },
+      ],
     },
   ],
   exports: [MessagingGateway],

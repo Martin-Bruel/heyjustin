@@ -43,7 +43,6 @@ Settle these before building on them; turn a settled point into a decision recor
   postcode); or check whether Pennylane enriches a supplier created with a
   `reg_no`.
 - An expired Pennylane token (401): how the company is told.
-- WhatsApp strategy (webhook controller, signature guard, `rawBody: true`).
 - User onboarding: users are inserted by hand today.
 - Channel selection per install (self-hosting).
 - Stuck tickets recovery: a ticket left `RECEIVED` or `IMPORTING` after a

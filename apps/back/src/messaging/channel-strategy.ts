@@ -34,8 +34,9 @@ export abstract class ChannelStrategy {
   /**
    * Shows the user that their message is being processed, the app's own way
    * (Discord: "is typing…"), until `signal` aborts or our next message. Kept
-   * alive by the strategy when the app's indicator expires. Resolves once
-   * shown; may do nothing on an app without such an indicator.
+   * alive by the strategy when the app's indicator expires and the app
+   * allows it (not WhatsApp: 25 s at most). Resolves once shown; may do
+   * nothing on an app without such an indicator.
    */
   abstract showProcessing(
     target: Omit<ProcessingTarget, 'channel'>,
