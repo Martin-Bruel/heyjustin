@@ -17,9 +17,8 @@ type Recap = {
   /** an invoice paid later only: the bank matching waits until then */
   dueDate: string | null;
   total: string;
-  vat: string;
-  /** `null` when the receipt prints none */
-  vatRate: string | null;
+  /** one per VAT rate, the lowest rate first */
+  vatLines: { rate: string; vat: string }[];
   summaryCommand: string;
 };
 
@@ -31,9 +30,7 @@ const RECAP_TEXT: Localized<(recap: Recap) => string> = {
       `Date: ${recap.date}`,
       recap.dueDate && `Due: ${recap.dueDate}`,
       `Total (incl. VAT): ${recap.total}`,
-      recap.vatRate
-        ? `VAT (${recap.vatRate}): ${recap.vat}`
-        : `VAT: ${recap.vat}`,
+      ...recap.vatLines.map((line) => `VAT (${line.rate}): ${line.vat}`),
       '',
       `Send "${recap.summaryCommand}" anytime to see what became of your receipts.`,
     ),
@@ -44,9 +41,7 @@ const RECAP_TEXT: Localized<(recap: Recap) => string> = {
       `Date : ${recap.date}`,
       recap.dueDate && `Échéance : ${recap.dueDate}`,
       `Total TTC : ${recap.total}`,
-      recap.vatRate
-        ? `TVA (${recap.vatRate}) : ${recap.vat}`
-        : `TVA : ${recap.vat}`,
+      ...recap.vatLines.map((line) => `TVA (${line.rate}) : ${line.vat}`),
       '',
       `Envoyez « ${recap.summaryCommand} » à tout moment pour savoir ce que sont devenus vos justificatifs.`,
     ),
@@ -66,17 +61,19 @@ export function recapMessage(
   language: Language,
 ): string {
   const format = VALUE_FORMAT_BY_LANGUAGE[language];
-  const { supplier, issuedOn, dueOn, currency, vatRateBasisPoints } =
-    invoiceDetails;
+  const { supplier, issuedOn, dueOn, currency } = invoiceDetails;
   return RECAP_TEXT[language]({
     supplier: supplier.name,
     isNewSupplier: supplier.pennylaneId === null,
     date: format.date(issuedOn),
     dueDate: dueOn > issuedOn ? format.date(dueOn) : null,
     total: format.money(invoiceDetails.totalCents, currency),
-    vat: format.money(invoiceDetails.vatCents, currency),
-    vatRate:
-      vatRateBasisPoints === null ? null : format.percent(vatRateBasisPoints),
+    vatLines: invoiceDetails.vatLines
+      .toSorted((a, b) => a.rateBasisPoints - b.rateBasisPoints)
+      .map((line) => ({
+        rate: format.percent(line.rateBasisPoints),
+        vat: format.money(line.vatCents, currency),
+      })),
     summaryCommand: SUMMARY_COMMANDS[language],
   });
 }

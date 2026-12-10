@@ -33,6 +33,14 @@ const document = {
   filename: null,
 };
 
+/** A rate printed without its amounts, as on most single-rate receipts. */
+const rateOnly = (rate: number) => ({
+  rate,
+  netAmount: null,
+  vatAmount: null,
+  grossAmount: null,
+});
+
 const reading: ReceiptReading = {
   documentKind: 'receipt',
   receiptCount: 1,
@@ -45,7 +53,7 @@ const reading: ReceiptReading = {
   paymentTermDays: null,
   totalAmount: 12.5,
   vatAmount: 2.08,
-  vatRates: [20],
+  vatLines: [{ rate: 20, netAmount: null, vatAmount: 2.08, grossAmount: 12.5 }],
   currency: 'EUR',
 };
 
@@ -343,9 +351,12 @@ describe('ReceiptReaderService', () => {
       [{ documentKind: 'unreadable' as const }, 'RECEIPT_UNREADABLE'],
       [{ receiptCount: 2 }, 'RECEIPT_SEVERAL_RECEIPTS'],
       [{ receiptCount: 0 }, 'RECEIPT_UNREADABLE'],
-      [{ vatRates: [5.5, 20] }, 'RECEIPT_SEVERAL_VAT_RATES'],
-      [{ vatRates: [] }, 'RECEIPT_NO_VAT_RATE'],
-      [{ vatRates: [19] }, 'RECEIPT_FOREIGN_VAT_RATE'],
+      [
+        { vatLines: [rateOnly(5.5), rateOnly(20)] },
+        'RECEIPT_VAT_BREAKDOWN_UNREADABLE',
+      ],
+      [{ vatLines: [] }, 'RECEIPT_NO_VAT_RATE'],
+      [{ vatLines: [rateOnly(19)] }, 'RECEIPT_FOREIGN_VAT_RATE'],
       [{ totalAmount: 0, vatAmount: 0 }, 'RECEIPT_ZERO_TOTAL'],
       [{ totalAmount: 10, vatAmount: 20 }, 'RECEIPT_VAT_ABOVE_TOTAL'],
       [{ issuedOn: '2026-11-26' }, 'RECEIPT_FUTURE_DATE'],
@@ -356,16 +367,16 @@ describe('ReceiptReaderService', () => {
       await expect(read).rejects.toMatchObject({ code });
     });
 
-    it('accepts a date of tomorrow (time zones), and one rate printed twice', async () => {
+    it('accepts a date of tomorrow (time zones)', async () => {
       await expect(readWith({ issuedOn: '2026-11-25' })).resolves.toBeDefined();
-      await expect(readWith({ vatRates: [20, 20] })).resolves.toMatchObject({
-        vatRateBasisPoints: 2000,
-      });
     });
 
     it('never puts the read data in the error', async () => {
       await expect(
-        readWith({ supplierName: 'Acme', vatRates: [5.5, 20] }),
+        readWith({
+          supplierName: 'Acme',
+          vatLines: [rateOnly(5.5), rateOnly(20)],
+        }),
       ).rejects.not.toThrow(/Acme|5\.5/);
     });
   });

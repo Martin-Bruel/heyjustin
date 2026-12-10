@@ -5,7 +5,7 @@
 export class UnsupportedPennylaneVatRateError extends Error {
   constructor(
     readonly ticketId: string,
-    readonly vatRateBasisPoints: number | null,
+    readonly vatRateBasisPoints: number,
   ) {
     super(
       `Ticket ${ticketId} has a VAT rate with no Pennylane code: ${vatRateBasisPoints} basis points`,

@@ -25,7 +25,7 @@ const invoiceDetailsWith = (
     dueOn: new Date('2026-11-01'),
     totalCents: 123456,
     vatCents: 20576,
-    vatRateBasisPoints: 2000,
+    vatLines: [{ rateBasisPoints: 2000, netCents: 102880, vatCents: 20576 }],
     currency: 'EUR',
     ...overrides,
   });

@@ -18,6 +18,15 @@ export interface InvoiceSupplier {
   registrationNumber: string | null;
 }
 
+/** The part of the invoice taxed at one VAT rate. */
+export interface InvoiceVatLine {
+  /** 2000 = 20%, 550 = 5.5%. */
+  rateBasisPoints: number;
+  /** Before VAT. */
+  netCents: number;
+  vatCents: number;
+}
+
 export interface InvoiceDetailsProps {
   supplier: InvoiceSupplier;
   issuedOn: Date;
@@ -26,8 +35,8 @@ export interface InvoiceDetailsProps {
   /** VAT included. */
   totalCents: number;
   vatCents: number;
-  /** 2000 = 20%, 550 = 5.5%; `null` when the receipt prints none. */
-  vatRateBasisPoints: number | null;
+  /** One line per VAT rate, adding up to the totals. */
+  vatLines: readonly InvoiceVatLine[];
   currency: string;
 }
 
@@ -44,11 +53,11 @@ export class InvoiceDetails {
   readonly dueOn: Date;
   readonly totalCents: number;
   readonly vatCents: number;
-  readonly vatRateBasisPoints: number | null;
+  readonly vatLines: readonly InvoiceVatLine[];
   readonly currency: string;
 
   constructor(props: InvoiceDetailsProps) {
-    const { issuedOn, dueOn, totalCents, vatCents, vatRateBasisPoints } = props;
+    const { issuedOn, dueOn, totalCents, vatCents, vatLines } = props;
     if (dueOn.getTime() < issuedOn.getTime()) {
       throw new InvalidInvoiceDetailsError(
         'due date must not be before the issue date',
@@ -63,16 +72,36 @@ export class InvoiceDetails {
     if (vatCents > totalCents) {
       throw new InvalidInvoiceDetailsError('VAT must not exceed the total');
     }
-    if (
-      vatRateBasisPoints !== null &&
-      !(
-        Number.isInteger(vatRateBasisPoints) &&
-        vatRateBasisPoints >= 0 &&
-        vatRateBasisPoints <= MAX_VAT_RATE
-      )
-    ) {
+    if (vatLines.length === 0) {
+      throw new InvalidInvoiceDetailsError('at least one VAT line is needed');
+    }
+    for (const line of vatLines) {
+      if (
+        !Number.isInteger(line.rateBasisPoints) ||
+        line.rateBasisPoints < 0 ||
+        line.rateBasisPoints > MAX_VAT_RATE
+      ) {
+        throw new InvalidInvoiceDetailsError(
+          'VAT rate must be between 0 and 100%',
+        );
+      }
+      if (line.netCents < 0 || line.vatCents < 0) {
+        throw new InvalidInvoiceDetailsError(
+          'VAT line amounts must not be negative',
+        );
+      }
+    }
+    const linesVatCents = vatLines.reduce(
+      (sum, line) => sum + line.vatCents,
+      0,
+    );
+    const linesNetCents = vatLines.reduce(
+      (sum, line) => sum + line.netCents,
+      0,
+    );
+    if (linesVatCents !== vatCents || linesNetCents !== totalCents - vatCents) {
       throw new InvalidInvoiceDetailsError(
-        'VAT rate must be between 0 and 100%',
+        'VAT lines must add up to the totals',
       );
     }
     this.supplier = props.supplier;
@@ -80,7 +109,7 @@ export class InvoiceDetails {
     this.dueOn = dueOn;
     this.totalCents = totalCents;
     this.vatCents = vatCents;
-    this.vatRateBasisPoints = vatRateBasisPoints;
+    this.vatLines = vatLines;
     this.currency = props.currency;
   }
 }

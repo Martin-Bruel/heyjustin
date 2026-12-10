@@ -1,6 +1,7 @@
 # 010: AI extraction in one call, provider chosen by config
 
-Date: 2026-11-24 · Status: accepted
+Date: 2026-11-24 · Status: accepted · The refusal of several VAT rates
+superseded by [029](029-several-vat-rates.md): one invoice line per rate
 
 ## Context
 

@@ -1,4 +1,5 @@
-import type { Prisma, Ticket as TicketRow } from '../../prisma/index.js';
+import { z } from 'zod';
+import { Prisma, type Ticket as TicketRow } from '../../prisma/index.js';
 import { InvoiceDetails } from '../models/invoice-details.js';
 import { PennylaneInfo } from '../models/pennylane-info.js';
 import { SourceMessage } from '../models/source-message.js';
@@ -46,7 +47,10 @@ export function toTicketRow(ticket: Ticket) {
     dueOn: invoiceDetails?.dueOn ?? null,
     totalCents: invoiceDetails?.totalCents ?? null,
     vatCents: invoiceDetails?.vatCents ?? null,
-    vatRateBasisPoints: invoiceDetails?.vatRateBasisPoints ?? null,
+    // SQL NULL: a JSON column takes Prisma.DbNull, not null
+    vatLines: invoiceDetails
+      ? invoiceDetails.vatLines.map((line) => ({ ...line }))
+      : Prisma.DbNull,
     currency: invoiceDetails?.currency ?? 'EUR',
 
     pennylaneSupplierId: toBigInt(pennylaneInfo?.supplierId),
@@ -133,9 +137,31 @@ function invoiceDetailsOf(row: TicketRow): InvoiceDetails {
     dueOn: required(row, 'dueOn'),
     totalCents: required(row, 'totalCents'),
     vatCents: required(row, 'vatCents'),
-    vatRateBasisPoints: row.vatRateBasisPoints,
+    vatLines: vatLinesOf(row),
     currency: row.currency,
   });
+}
+
+/** What the `vatLines` JSON column holds (toTicketRow writes it). */
+const vatLinesSchema = z
+  .array(
+    z.object({
+      rateBasisPoints: z.number().int(),
+      netCents: z.number().int(),
+      vatCents: z.number().int(),
+    }),
+  )
+  .min(1);
+
+function vatLinesOf(row: TicketRow): InvoiceDetails['vatLines'] {
+  const vatLines = vatLinesSchema.safeParse(row.vatLines);
+  if (!vatLines.success) {
+    throw new InconsistentTicketRowError(
+      row.id,
+      `status ${row.status} but vatLines is not a list of VAT lines`,
+    );
+  }
+  return vatLines.data;
 }
 
 function pennylaneInfoOf(row: TicketRow): PennylaneInfo {

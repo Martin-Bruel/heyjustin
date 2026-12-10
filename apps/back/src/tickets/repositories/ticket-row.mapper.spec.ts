@@ -1,5 +1,5 @@
 import { SourceMessage } from '../models/source-message.js';
-import type { Ticket as TicketRow } from '../../prisma/index.js';
+import { Prisma, type Ticket as TicketRow } from '../../prisma/index.js';
 import { InvoiceDetails } from '../models/invoice-details.js';
 import { PennylaneInfo } from '../models/pennylane-info.js';
 import { Ticket } from '../models/ticket.js';
@@ -17,7 +17,7 @@ const invoiceDetails = new InvoiceDetails({
   dueOn: new Date('2026-12-01'),
   totalCents: 1200,
   vatCents: 200,
-  vatRateBasisPoints: 2000,
+  vatLines: [{ rateBasisPoints: 2000, netCents: 1000, vatCents: 200 }],
   currency: 'EUR',
 });
 const pennylaneInfo = new PennylaneInfo(1, 2, new Date('2026-11-21T10:00:00Z'));
@@ -32,11 +32,19 @@ const newTicket = () =>
   });
 
 /** What Prisma would return for a saved ticket. */
-const asRow = (ticket: Ticket): TicketRow => ({
-  ...toTicketRow(ticket),
-  updatedAt: new Date(),
-  statusChangedAt: new Date(),
-});
+const asRow = (ticket: Ticket): TicketRow => {
+  const row = toTicketRow(ticket);
+  return {
+    ...row,
+    // Prisma.DbNull is read back as null
+    vatLines:
+      row.vatLines === Prisma.DbNull
+        ? null
+        : (row.vatLines as TicketRow['vatLines']),
+    updatedAt: new Date(),
+    statusChangedAt: new Date(),
+  };
+};
 
 describe('ticket row mapper', () => {
   it('round-trips a RECEIVED ticket with empty columns', () => {
@@ -45,6 +53,8 @@ describe('ticket row mapper', () => {
 
     expect(row.totalCents).toBeNull();
     expect(row.pennylaneInvoiceId).toBeNull();
+    // SQL NULL in the JSON column, not the JSON value null
+    expect(toTicketRow(ticket).vatLines).toBe(Prisma.DbNull);
     expect(toTicket(row).state).toEqual({ status: 'RECEIVED' });
   });
 
@@ -111,5 +121,18 @@ describe('ticket row mapper', () => {
     };
     expect(() => toTicket(row)).toThrow(InconsistentTicketRowError);
     expect(() => toTicket(row)).toThrow(/status MATCHED but supplierName/);
+  });
+
+  it('rejects VAT lines that are not a list of VAT lines', () => {
+    const ticket = newTicket();
+    ticket.recordInvoiceDetails(invoiceDetails);
+    const row = asRow(ticket);
+
+    expect(() => toTicket({ ...row, vatLines: [] })).toThrow(
+      /vatLines is not a list of VAT lines/,
+    );
+    expect(() => toTicket({ ...row, vatLines: [{ rate: 20 }] })).toThrow(
+      InconsistentTicketRowError,
+    );
   });
 });

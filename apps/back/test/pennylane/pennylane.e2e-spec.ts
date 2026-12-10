@@ -144,7 +144,7 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
       totalCents: 1200,
       vatCents: 200,
       currency: 'EUR',
-      vatRate: 'FR_200',
+      lines: [{ vatRate: 'FR_200', totalCents: 1200, vatCents: 200 }],
       externalReference: `${run}-${label}`,
       ...overrides,
     });
@@ -187,6 +187,24 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
     });
     expect(Number(invoice.currency_amount)).toBe(12);
     expect(Number(invoice.currency_tax)).toBe(2);
+  });
+
+  it('imports a receipt at 10 % and 20 %, one line per rate, as complete', async () => {
+    // a restaurant: food at 10 %, alcohol at 20 %; the VAT of each line is
+    // rounded on its own, as printed on a receipt
+    const id = await importInvoice('fr100-fr200', {
+      totalCents: 8960,
+      vatCents: 951,
+      lines: [
+        { vatRate: 'FR_100', totalCents: 7159, vatCents: 651 },
+        { vatRate: 'FR_200', totalCents: 1801, vatCents: 300 },
+      ],
+    });
+
+    const invoice = await readInvoice(id);
+    expect(invoice.accounting_status).toBe('complete');
+    expect(Number(invoice.currency_amount)).toBe(89.6);
+    expect(Number(invoice.currency_tax)).toBe(9.51);
   });
 
   it('imports an invoice paid later with its due date', async () => {

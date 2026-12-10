@@ -2,7 +2,7 @@
  * The tickets database, faked in memory for the specs of tickets (testing.md:
  * fake only what leaves the process).
  */
-import type { Ticket as TicketRow } from '../../src/prisma/index.js';
+import { Prisma, type Ticket as TicketRow } from '../../src/prisma/index.js';
 import type { SourceMessage } from '../../src/tickets/models/source-message.js';
 import type { Ticket } from '../../src/tickets/models/ticket.js';
 import type { TicketFile } from '../../src/tickets/models/ticket-file.js';
@@ -24,8 +24,14 @@ export function inMemoryTickets() {
   /** The row to store; `statusChangedAt` moves only with the status. */
   const rowOf = (ticket: Ticket): TicketRow => {
     const stored = rows.get(ticket.id);
+    const row = toTicketRow(ticket);
     return {
-      ...toTicketRow(ticket),
+      ...row,
+      // what the database reads back from Prisma.DbNull
+      vatLines:
+        row.vatLines === Prisma.DbNull
+          ? null
+          : (row.vatLines as TicketRow['vatLines']),
       updatedAt: new Date(),
       statusChangedAt:
         stored && stored.status === ticket.status

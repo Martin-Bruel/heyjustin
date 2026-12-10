@@ -56,7 +56,9 @@ const invoiceDetailsWith = (
     dueOn: new Date('2026-11-20'),
     totalCents: 1200,
     vatCents: 200,
-    vatRateBasisPoints,
+    vatLines: [
+      { rateBasisPoints: vatRateBasisPoints, netCents: 1000, vatCents: 200 },
+    ],
     currency: 'EUR',
   });
 
@@ -125,7 +127,7 @@ describe('ImportTicketService', () => {
           totalCents: 1200,
           vatCents: 200,
           currency: 'EUR',
-          vatRate: 'FR_200',
+          lines: [{ vatRate: 'FR_200', totalCents: 1200, vatCents: 200 }],
           externalReference: 't1',
         },
       ]);
@@ -134,6 +136,34 @@ describe('ImportTicketService', () => {
         pennylaneInfo: { supplierId: 7, invoiceId: 20 },
       });
       expect(discord.reactions.map((r) => r.emoji)).toEqual(['📥']);
+    });
+
+    it('imports one invoice line per VAT rate', async () => {
+      const { service, ticket, pennylane } = await setup(
+        new InvoiceDetails({
+          supplier: easyJet,
+          issuedOn: new Date('2026-11-20'),
+          dueOn: new Date('2026-11-20'),
+          totalCents: 8960,
+          vatCents: 951,
+          vatLines: [
+            { rateBasisPoints: 1000, netCents: 6508, vatCents: 651 },
+            { rateBasisPoints: 2000, netCents: 1501, vatCents: 300 },
+          ],
+          currency: 'EUR',
+        }),
+      );
+
+      await service.import(ticket);
+
+      expect(pennylane.imports[0]).toMatchObject({
+        totalCents: 8960,
+        vatCents: 951,
+        lines: [
+          { vatRate: 'FR_100', totalCents: 7159, vatCents: 651 },
+          { vatRate: 'FR_200', totalCents: 1801, vatCents: 300 },
+        ],
+      });
     });
 
     it('creates a new supplier first, with the identifiers read', async () => {

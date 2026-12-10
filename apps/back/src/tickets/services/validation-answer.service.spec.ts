@@ -47,7 +47,7 @@ const newSupplier: InvoiceSupplier = {
 
 const invoiceDetailsWith = (
   supplier: InvoiceSupplier = easyJet,
-  vatRateBasisPoints: number | null = 2000,
+  vatRateBasisPoints = 2000,
 ) =>
   new InvoiceDetails({
     supplier,
@@ -55,7 +55,9 @@ const invoiceDetailsWith = (
     dueOn: new Date('2026-11-20'),
     totalCents: 1200,
     vatCents: 200,
-    vatRateBasisPoints,
+    vatLines: [
+      { rateBasisPoints: vatRateBasisPoints, netCents: 1000, vatCents: 200 },
+    ],
     currency: 'EUR',
   });
 
@@ -128,7 +130,7 @@ describe('ValidationAnswerService', () => {
         totalCents: 1200,
         vatCents: 200,
         currency: 'EUR',
-        vatRate: 'FR_200',
+        lines: [{ vatRate: 'FR_200', totalCents: 1200, vatCents: 200 }],
         externalReference: 't1',
       },
     ]);

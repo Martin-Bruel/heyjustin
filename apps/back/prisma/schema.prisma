@@ -87,7 +87,7 @@ model Ticket {
   dueOn                      DateTime? @db.Date // the issue date when paid at once
   totalCents                 Int? // including VAT
   vatCents                   Int?
-  vatRateBasisPoints         Int? // 2000 = 20%; null when no rate is printed
+  vatLines                   Json? // one per VAT rate: [{ rateBasisPoints (2000 = 20%), netCents, vatCents }], adding up to the totals
   currency                   String    @default("EUR")
 
   // Pennylane

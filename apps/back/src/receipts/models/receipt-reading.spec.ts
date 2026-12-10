@@ -5,7 +5,51 @@ import {
   toExtraction,
 } from './receipt-reading.js';
 
+/** A rate printed without its amounts, as on most single-rate receipts. */
+const rateOnly = (rate: number) => ({
+  rate,
+  netAmount: null,
+  vatAmount: null,
+  grossAmount: null,
+});
+
+/**
+ * A restaurant receipt: food at 10 %, alcohol at 20 %, 89.60 € with 9.51 €
+ * of VAT, its breakdown printed per rate.
+ */
+const restaurant = (
+  food: Partial<ReceiptReading['vatLines'][number]> = {},
+  alcohol: Partial<ReceiptReading['vatLines'][number]> = {},
+): Partial<ReceiptReading> => ({
+  totalAmount: 89.6,
+  vatAmount: 9.51,
+  vatLines: [
+    {
+      rate: 10,
+      netAmount: 65.08,
+      vatAmount: 6.51,
+      grossAmount: 71.59,
+      ...food,
+    },
+    {
+      rate: 20,
+      netAmount: 15.01,
+      vatAmount: 3,
+      grossAmount: 18.01,
+      ...alcohol,
+    },
+  ],
+});
+
+/**
+ * A receipt at 20 %, its line the whole receipt: the total VAT included,
+ * the total VAT, as the AI reports a single rate without a breakdown.
+ */
 function reading(overrides: Partial<ReceiptReading> = {}): ReceiptReading {
+  const totalAmount =
+    overrides.totalAmount === undefined ? 1234.56 : overrides.totalAmount;
+  const vatAmount =
+    overrides.vatAmount === undefined ? 205.76 : overrides.vatAmount;
   return {
     documentKind: 'receipt',
     receiptCount: 1,
@@ -18,7 +62,9 @@ function reading(overrides: Partial<ReceiptReading> = {}): ReceiptReading {
     paymentTermDays: null,
     totalAmount: 1234.56,
     vatAmount: 205.76,
-    vatRates: [20],
+    vatLines: [
+      { rate: 20, netAmount: null, vatAmount, grossAmount: totalAmount },
+    ],
     currency: 'EUR',
     ...overrides,
   };
@@ -43,7 +89,7 @@ describe('toExtraction', () => {
       totalCents: 123456,
       vatCents: 20576,
       currency: 'EUR',
-      vatRateBasisPoints: 2000,
+      vatLines: [{ rateBasisPoints: 2000, netCents: 102880, vatCents: 20576 }],
     });
     expect(extraction.issuedOn.toISOString()).toBe('2026-11-01T00:00:00.000Z');
   });
@@ -69,23 +115,142 @@ describe('toExtraction', () => {
   });
 
   it('rejects a receipt without a printed VAT rate (decision 016)', () => {
-    expect(rejection({ vatAmount: 0, vatRates: [] }).code).toBe(
+    expect(rejection({ vatAmount: 0, vatLines: [] }).code).toBe(
       'RECEIPT_NO_VAT_RATE',
     );
   });
 
   it('keeps the VAT rate in basis points, exact for decimal rates', () => {
     expect(
-      toExtraction(reading({ vatRates: [5.5], vatAmount: 64.36 }))
-        .vatRateBasisPoints,
+      toExtraction(
+        reading({
+          vatAmount: 64.36,
+          vatLines: [
+            {
+              rate: 5.5,
+              netAmount: null,
+              vatAmount: 64.36,
+              grossAmount: 1234.56,
+            },
+          ],
+        }),
+      ).vatLines[0].rateBasisPoints,
     ).toBe(550);
+  });
+
+  describe('the VAT lines', () => {
+    const vatLinesOf = (overrides: Partial<ReceiptReading>) =>
+      toExtraction(reading(overrides)).vatLines;
+
+    it('are one line for a single rate, its base its amount VAT included minus its VAT', () => {
+      expect(vatLinesOf({})).toEqual([
+        { rateBasisPoints: 2000, netCents: 102880, vatCents: 20576 },
+      ]);
+    });
+
+    it('keep a rate printed twice as two lines', () => {
+      expect(
+        vatLinesOf({
+          totalAmount: 3.5,
+          vatAmount: 0.32,
+          vatLines: [
+            { rate: 10, netAmount: null, vatAmount: 0.18, grossAmount: 2 },
+            { rate: 10, netAmount: null, vatAmount: 0.14, grossAmount: 1.5 },
+          ],
+        }),
+      ).toEqual([
+        { rateBasisPoints: 1000, netCents: 182, vatCents: 18 },
+        { rateBasisPoints: 1000, netCents: 136, vatCents: 14 },
+      ]);
+    });
+
+    it('are one per rate, from the breakdown printed', () => {
+      expect(vatLinesOf(restaurant())).toEqual([
+        { rateBasisPoints: 1000, netCents: 6508, vatCents: 651 },
+        { rateBasisPoints: 2000, netCents: 1501, vatCents: 300 },
+      ]);
+    });
+
+    it('take the base as the amount VAT included minus the VAT, when only that is printed', () => {
+      expect(
+        vatLinesOf(restaurant({ netAmount: null }, { netAmount: null })),
+      ).toEqual([
+        { rateBasisPoints: 1000, netCents: 6508, vatCents: 651 },
+        { rateBasisPoints: 2000, netCents: 1501, vatCents: 300 },
+      ]);
+    });
+
+    it('add up the VAT of each rate when no total VAT is printed', () => {
+      expect(
+        toExtraction(reading({ ...restaurant(), vatAmount: null })).vatCents,
+      ).toBe(951);
+    });
+
+    it('put a cent of rounding on the largest line, to add up exactly to the totals', () => {
+      expect(vatLinesOf({ ...restaurant(), vatAmount: 9.52 })).toEqual([
+        { rateBasisPoints: 1000, netCents: 6507, vatCents: 652 },
+        { rateBasisPoints: 2000, netCents: 1501, vatCents: 300 },
+      ]);
+    });
+
+    it.each([
+      ['the VAT of a rate is not printed', restaurant({ vatAmount: null })],
+      [
+        'neither the base nor the amount VAT included of a rate is printed',
+        restaurant({ netAmount: null, grossAmount: null }),
+      ],
+      [
+        'the lines do not add up to the total',
+        { ...restaurant(), totalAmount: 99.6 },
+      ],
+      [
+        'a base was read in the VAT included column',
+        restaurant({ netAmount: 71.59 }),
+      ],
+      [
+        'only the rates are printed',
+        { vatLines: [rateOnly(10), rateOnly(20)] },
+      ],
+      ['a single rate comes without its amounts', { vatLines: [rateOnly(20)] }],
+      [
+        'the VAT does not match the rate',
+        {
+          vatLines: [
+            {
+              rate: 10,
+              netAmount: null,
+              vatAmount: 205.76,
+              grossAmount: 1234.56,
+            },
+          ],
+        },
+      ],
+    ])('refuse the receipt when %s', (_case, overrides) => {
+      expect(rejection(overrides).code).toBe(
+        'RECEIPT_VAT_BREAKDOWN_UNREADABLE',
+      );
+    });
+
+    it('refuse the receipt when one of the rates is not French', () => {
+      expect(rejection(restaurant({}, { rate: 19 })).code).toBe(
+        'RECEIPT_FOREIGN_VAT_RATE',
+      );
+    });
   });
 
   it.each([
     [{ supplierName: null }, 'RECEIPT_MISSING_SUPPLIER'],
     [{ supplierName: '  ' }, 'RECEIPT_MISSING_SUPPLIER'],
     [{ totalAmount: null }, 'RECEIPT_MISSING_TOTAL'],
-    [{ vatAmount: null }, 'RECEIPT_MISSING_VAT'],
+    [
+      {
+        vatAmount: null,
+        vatLines: [
+          { rate: 20, netAmount: null, vatAmount: null, grossAmount: 1234.56 },
+        ],
+      },
+      'RECEIPT_MISSING_VAT',
+    ],
     [{ issuedOn: null }, 'RECEIPT_MISSING_DATE'],
     [{ issuedOn: '01/11/2026' }, 'RECEIPT_MISSING_DATE'],
     [{ issuedOn: '2026-02-30' }, 'RECEIPT_MISSING_DATE'],

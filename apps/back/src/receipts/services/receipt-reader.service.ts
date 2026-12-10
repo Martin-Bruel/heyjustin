@@ -100,7 +100,7 @@ export class ReceiptReaderService {
           dueOn: finalExtraction.dueOn,
           totalCents: finalExtraction.totalCents,
           vatCents: finalExtraction.vatCents,
-          vatRateBasisPoints: finalExtraction.vatRateBasisPoints,
+          vatLines: finalExtraction.vatLines,
           currency: finalExtraction.currency,
         },
       );

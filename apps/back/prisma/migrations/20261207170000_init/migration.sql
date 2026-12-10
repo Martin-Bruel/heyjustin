@@ -58,7 +58,7 @@ CREATE TABLE "Ticket" (
     "dueOn" DATE,
     "totalCents" INTEGER,
     "vatCents" INTEGER,
-    "vatRateBasisPoints" INTEGER,
+    "vatLines" JSONB,
     "currency" TEXT NOT NULL DEFAULT 'EUR',
     "pennylaneSupplierId" BIGINT,
     "pennylaneInvoiceId" BIGINT,

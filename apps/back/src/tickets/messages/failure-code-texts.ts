@@ -13,7 +13,7 @@ export const FAILURE_CODE_TEXTS: Localized<Record<FailureCode, string>> = {
     RECEIPT_NOT_A_RECEIPT: 'the document is not a receipt',
     RECEIPT_UNREADABLE: 'the receipt is not readable',
     RECEIPT_SEVERAL_RECEIPTS: 'the document contains several receipts',
-    RECEIPT_SEVERAL_VAT_RATES: 'several VAT rates are not supported',
+    RECEIPT_VAT_BREAKDOWN_UNREADABLE: 'the VAT of each rate could not be read',
     RECEIPT_NO_VAT_RATE: 'no VAT rate is printed',
     RECEIPT_FOREIGN_VAT_RATE: 'only French VAT rates are supported',
     RECEIPT_MISSING_SUPPLIER: 'the supplier is missing or not readable',
@@ -53,8 +53,8 @@ export const FAILURE_CODE_TEXTS: Localized<Record<FailureCode, string>> = {
     RECEIPT_NOT_A_RECEIPT: "le document n'est pas un justificatif",
     RECEIPT_UNREADABLE: 'le justificatif est illisible',
     RECEIPT_SEVERAL_RECEIPTS: 'le document contient plusieurs justificatifs',
-    RECEIPT_SEVERAL_VAT_RATES:
-      'les justificatifs à plusieurs taux de TVA ne sont pas pris en charge',
+    RECEIPT_VAT_BREAKDOWN_UNREADABLE:
+      "la TVA de chaque taux n'a pas pu être lue",
     RECEIPT_NO_VAT_RATE: "aucun taux de TVA n'est indiqué",
     RECEIPT_FOREIGN_VAT_RATE:
       'seuls les taux de TVA français sont pris en charge',

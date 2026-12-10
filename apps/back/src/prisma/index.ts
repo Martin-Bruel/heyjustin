@@ -5,4 +5,6 @@
  */
 export { PrismaModule } from './prisma.module.js';
 export { PrismaService } from './prisma.service.js';
-export type { Prisma, Ticket, User } from './generated/prisma/client.js';
+// a value too: `Prisma.DbNull` writes SQL NULL into a JSON column
+export { Prisma } from './generated/prisma/client.js';
+export type { Ticket, User } from './generated/prisma/client.js';

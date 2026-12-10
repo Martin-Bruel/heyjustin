@@ -371,7 +371,7 @@ describe('Pennylane', () => {
       totalCents: 1250,
       vatCents: 208,
       currency: 'EUR',
-      vatRate: 'FR_200' as const,
+      lines: [{ vatRate: 'FR_200' as const, totalCents: 1250, vatCents: 208 }],
       externalReference: 'ticket-1',
     };
 
@@ -439,6 +439,41 @@ describe('Pennylane', () => {
         ],
         import_as_incomplete: false,
         external_reference: 'ticket-1',
+      });
+    });
+
+    it('imports one invoice line per VAT rate', async () => {
+      const { client, sent } = fakePennylane(json(201, { id: 30 }));
+
+      await new PennylaneInvoicesService(client).importSupplierInvoice(
+        COMPANY_ID,
+        {
+          ...invoice,
+          totalCents: 8960,
+          vatCents: 951,
+          lines: [
+            { vatRate: 'FR_100', totalCents: 7159, vatCents: 651 },
+            { vatRate: 'FR_200', totalCents: 1801, vatCents: 300 },
+          ],
+        },
+      );
+
+      expect(JSON.parse(sent[0].body as string)).toMatchObject({
+        currency_amount: '89.60',
+        currency_tax: '9.51',
+        currency_amount_before_tax: '80.09',
+        invoice_lines: [
+          {
+            currency_amount: '71.59',
+            currency_tax: '6.51',
+            vat_rate: 'FR_100',
+          },
+          {
+            currency_amount: '18.01',
+            currency_tax: '3.00',
+            vat_rate: 'FR_200',
+          },
+        ],
       });
     });
 

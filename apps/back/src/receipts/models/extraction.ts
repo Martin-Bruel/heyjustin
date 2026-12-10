@@ -14,6 +14,18 @@ export interface ExtractedSupplier {
 }
 
 /**
+ * The part of the invoice taxed at one VAT rate. The lines of an
+ * extraction add up to its totals.
+ */
+export interface ExtractedVatLine {
+  /** 2000 = 20%, 550 = 5.5%: a French rate (decision 016). */
+  readonly rateBasisPoints: number;
+  /** Before VAT. */
+  readonly netCents: number;
+  readonly vatCents: number;
+}
+
+/**
  * What the reading of a receipt gives, every rule checked (toExtraction).
  * Amounts in cents, VAT included in the total. A result, not a record: the
  * caller keeps it as its own data (tickets: InvoiceDetails, decision 019).
@@ -26,7 +38,7 @@ export interface Extraction {
   /** VAT included. */
   readonly totalCents: number;
   readonly vatCents: number;
-  /** 2000 = 20%, 550 = 5.5%. */
-  readonly vatRateBasisPoints: number | null;
+  /** One line per VAT rate, at least one, adding up to the totals. */
+  readonly vatLines: readonly ExtractedVatLine[];
   readonly currency: string;
 }

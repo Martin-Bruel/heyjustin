@@ -18,7 +18,7 @@ employee sees the progress through a reaction on their message.
 | **External id** | The user on their channel: phone number on WhatsApp (`33612345678`), user id on Discord. |
 | **Ticket** | One receipt sent by a user, followed from reception to accounting. |
 | **Source message** | The user's message carrying the receipt: channel + message id. Idempotency key, target of reactions and replies. |
-| **Invoice details** | What the ticket's supplier invoice is made of (`InvoiceDetails`), recorded once from the reading of the receipt ([decision 019](decisions/019-invoice-details-owned-by-tickets.md)): the supplier the invoice goes to (the existing one as Pennylane has it, or a new one as read: name, VAT number, SIREN), date, total (VAT included) and VAT in cents, VAT rate in basis points (if printed), currency. Owned by the `tickets` module; `receipts` only gives the reading result (`Extraction`). |
+| **Invoice details** | What the ticket's supplier invoice is made of (`InvoiceDetails`), recorded once from the reading of the receipt ([decision 019](decisions/019-invoice-details-owned-by-tickets.md)): the supplier the invoice goes to (the existing one as Pennylane has it, or a new one as read: name, VAT number, SIREN), date, total (VAT included) and VAT in cents, one VAT line per rate (rate in basis points, base and VAT in cents, adding up to the totals: [decision 029](decisions/029-several-vat-rates.md)), currency. Owned by the `tickets` module; `receipts` only gives the reading result (`Extraction`). |
 | **Recap** | The message showing the invoice details, with *Validate* / *Cancel* buttons. |
 | **Reaction** | The emoji put on the source message to show the ticket progress. |
 
@@ -80,8 +80,9 @@ No reaction before the import: the conversation shows the progress
 
 Rejected for now: a VAT rate that is not French or not printed (the invoice
 would be imported incomplete, [decision 016](decisions/016-bank-matching.md)),
-credit notes and refunds, several VAT rates on one
-receipt, several receipts in one document, missing or unreadable fields.
+credit notes and refunds, several VAT rates without the VAT of each
+([decision 029](decisions/029-several-vat-rates.md)), several receipts in
+one document, missing or unreadable fields.
 
 A message already turned into a ticket (same source message) is ignored,
 before its file is downloaded. The replies to a rejected message (several

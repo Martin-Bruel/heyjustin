@@ -14,7 +14,7 @@ const props = (
   dueOn: new Date('2026-11-01'),
   totalCents: 120,
   vatCents: 20,
-  vatRateBasisPoints: 2000,
+  vatLines: [{ rateBasisPoints: 2000, netCents: 100, vatCents: 20 }],
   currency: 'EUR',
   ...overrides,
 });
@@ -28,7 +28,32 @@ describe('InvoiceDetails', () => {
 
   it.each([-1, 10_001, 5.5])('rejects the VAT rate %s', (rate) => {
     expect(
-      () => new InvoiceDetails(props({ vatRateBasisPoints: rate })),
+      () =>
+        new InvoiceDetails(
+          props({
+            vatLines: [{ rateBasisPoints: rate, netCents: 100, vatCents: 20 }],
+          }),
+        ),
+    ).toThrow(InvalidInvoiceDetailsError);
+  });
+
+  it('rejects an invoice without a VAT line', () => {
+    expect(() => new InvoiceDetails(props({ vatLines: [] }))).toThrow(
+      InvalidInvoiceDetailsError,
+    );
+  });
+
+  it('rejects VAT lines that do not add up to the totals', () => {
+    expect(
+      () =>
+        new InvoiceDetails(
+          props({
+            vatLines: [
+              { rateBasisPoints: 2000, netCents: 50, vatCents: 10 },
+              { rateBasisPoints: 1000, netCents: 40, vatCents: 4 },
+            ],
+          }),
+        ),
     ).toThrow(InvalidInvoiceDetailsError);
   });
 
@@ -38,10 +63,15 @@ describe('InvoiceDetails', () => {
     ).toThrow(InvalidInvoiceDetailsError);
   });
 
-  it('accepts a receipt without a printed VAT rate', () => {
+  it('accepts several VAT rates adding up to the totals', () => {
+    const vatLines = [
+      { rateBasisPoints: 2000, netCents: 50, vatCents: 10 },
+      { rateBasisPoints: 1000, netCents: 50, vatCents: 5 },
+    ];
+
     expect(
-      new InvoiceDetails(props({ vatCents: 0, vatRateBasisPoints: null }))
-        .vatRateBasisPoints,
-    ).toBeNull();
+      new InvoiceDetails(props({ totalCents: 115, vatCents: 15, vatLines }))
+        .vatLines,
+    ).toEqual(vatLines);
   });
 });

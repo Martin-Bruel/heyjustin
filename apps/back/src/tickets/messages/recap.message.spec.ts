@@ -23,7 +23,7 @@ const invoiceDetailsWith = (
     dueOn: new Date('2026-11-01'),
     totalCents: 123456,
     vatCents: 20576,
-    vatRateBasisPoints: 2000,
+    vatLines: [{ rateBasisPoints: 2000, netCents: 102880, vatCents: 20576 }],
     currency: 'EUR',
     ...overrides,
   });
@@ -66,18 +66,31 @@ describe('the recap', () => {
     expect(recap).toContain('Supplier: easyJet (existing in Pennylane)');
   });
 
-  it('shows decimal VAT rates, and no rate when none is printed', () => {
-    const recap = (vatRateBasisPoints: number | null) =>
+  it('shows decimal VAT rates', () => {
+    expect(
       englishRecap(
         invoiceDetailsWith({
           totalCents: 1055,
           vatCents: 55,
-          vatRateBasisPoints,
+          vatLines: [{ rateBasisPoints: 550, netCents: 1000, vatCents: 55 }],
         }),
-      );
+      ),
+    ).toContain('VAT (5.5%): €0.55');
+  });
 
-    expect(recap(550)).toContain('VAT (5.5%): €0.55');
-    expect(recap(null)).toContain('VAT: €0.55');
+  it('shows one VAT line per rate, the lowest rate first', () => {
+    const recap = englishRecap(
+      invoiceDetailsWith({
+        totalCents: 8960,
+        vatCents: 951,
+        vatLines: [
+          { rateBasisPoints: 2000, netCents: 1501, vatCents: 300 },
+          { rateBasisPoints: 1000, netCents: 6508, vatCents: 651 },
+        ],
+      }),
+    );
+
+    expect(recap).toContain('VAT (10%): €6.51\nVAT (20%): €3.00');
   });
 
   it('ends the recap with the summary command', () => {

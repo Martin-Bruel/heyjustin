@@ -48,17 +48,24 @@ export class ImportTicketService {
     const startedAt = Date.now();
 
     try {
-      // Pennylane's code of the rate: always French, the reading refuses
-      // the others (decision 016)
-      const vatRate = transformFrenchVatRateToPennylaneVatRate(
-        invoiceDetails.vatRateBasisPoints,
-      );
-      if (!vatRate) {
-        throw new UnsupportedPennylaneVatRateError(
-          ticket.id,
-          invoiceDetails.vatRateBasisPoints,
+      // one invoice line per VAT rate, with Pennylane's code of the rate:
+      // always French, the reading refuses the others (decision 016)
+      const lines = invoiceDetails.vatLines.map((line) => {
+        const vatRate = transformFrenchVatRateToPennylaneVatRate(
+          line.rateBasisPoints,
         );
-      }
+        if (!vatRate) {
+          throw new UnsupportedPennylaneVatRateError(
+            ticket.id,
+            line.rateBasisPoints,
+          );
+        }
+        return {
+          vatRate,
+          totalCents: line.netCents + line.vatCents,
+          vatCents: line.vatCents,
+        };
+      });
       const file = await this.ticketRepository.findFile(ticket.id);
       if (!file) throw new TicketFileNotFoundError(ticket.id);
 
@@ -91,7 +98,7 @@ export class ImportTicketService {
           totalCents: invoiceDetails.totalCents,
           vatCents: invoiceDetails.vatCents,
           currency: invoiceDetails.currency,
-          vatRate,
+          lines,
           externalReference: ticket.id,
         });
 

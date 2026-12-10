@@ -47,10 +47,6 @@ export class PennylaneInvoicesService {
     companyId: string,
     invoice: SupplierInvoiceImport,
   ): Promise<number> {
-    const amounts = {
-      currency_amount: formatCents(invoice.totalCents),
-      currency_tax: formatCents(invoice.vatCents),
-    };
     const imported =
       await this.pennylaneClient.request<PennylaneSupplierInvoiceBody>(
         companyId,
@@ -63,11 +59,16 @@ export class PennylaneInvoicesService {
             date: formatDay(invoice.issuedOn),
             deadline: formatDay(invoice.dueOn),
             currency: invoice.currency,
-            ...amounts,
+            currency_amount: formatCents(invoice.totalCents),
+            currency_tax: formatCents(invoice.vatCents),
             currency_amount_before_tax: formatCents(
               invoice.totalCents - invoice.vatCents,
             ),
-            invoice_lines: [{ ...amounts, vat_rate: invoice.vatRate }],
+            invoice_lines: invoice.lines.map((line) => ({
+              currency_amount: formatCents(line.totalCents),
+              currency_tax: formatCents(line.vatCents),
+              vat_rate: line.vatRate,
+            })),
             import_as_incomplete: false,
             external_reference: invoice.externalReference,
           },

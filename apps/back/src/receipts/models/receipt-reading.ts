@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ReceiptRejectedError } from '../errors/receipt-rejected.error.js';
 import { transformFrenchVatRateToPennylaneVatRate } from '../../pennylane/index.js';
 import { addDays, parseDay, toCents } from '../../utils/index.js';
-import type { Extraction } from './extraction.js';
+import type { ExtractedVatLine, Extraction } from './extraction.js';
 
 /**
  * The formats of a supplier's identifiers, normalized: imposed on the AI by
@@ -93,10 +93,34 @@ export const receiptReadingSchema = z.object({
     .describe(
       'Total VAT, in currency units. 0 when the document states no VAT.',
     ),
-  vatRates: z
-    .array(z.number())
+  vatLines: z
+    .array(
+      z.object({
+        rate: z
+          .number()
+          .describe('The VAT rate, in percent (20 for 20%, 5.5 for 5.5%).'),
+        netAmount: z
+          .number()
+          .nullable()
+          .describe(
+            'The amount before VAT taxed at this rate (base HT), in currency units. null when not printed.',
+          ),
+        vatAmount: z
+          .number()
+          .nullable()
+          .describe(
+            'The VAT at this rate, in currency units. null when not printed.',
+          ),
+        grossAmount: z
+          .number()
+          .nullable()
+          .describe(
+            'The amount VAT included at this rate (TTC), in currency units. null when not printed.',
+          ),
+      }),
+    )
     .describe(
-      'Every distinct VAT rate printed, in percent (20 for 20%). Empty when none is printed.',
+      'One entry per VAT rate printed, with its amounts from the VAT breakdown. When a single rate applies to the whole document and no breakdown is printed, its amount VAT included is the total and its VAT the total VAT. Empty when no rate is printed.',
     ),
   currency: z
     .string()
@@ -115,13 +139,22 @@ const FUTURE_TOLERANCE_DAYS = 1;
  * misreading.
  */
 const MAX_PAYMENT_TERM_DAYS = 90;
+/**
+ * The VAT of a line may differ from its base × rate by rounding (VAT
+ * computed per item, then added up): 2 cents, or 2% of the VAT. A larger
+ * gap is a misreading (a base read in the VAT included column: 10 to 20%
+ * off).
+ */
+const VAT_TOLERANCE_CENTS = 2;
+const VAT_TOLERANCE_RATIO = 0.02;
 
 /**
  * Checks the AI answer, then converts it into an Extraction. Throws a
  * ReceiptRejectedError when the document cannot become a ticket (not a
- * receipt, a credit note, several receipts or VAT rates, no French VAT rate,
- * a field missing or not readable, a zero total, a VAT above the total, a
- * date in the future), with its code: never the document's data.
+ * receipt, a credit note, several receipts, no French VAT rate, several
+ * rates without the VAT of each, a field missing or not readable, a zero
+ * total, a VAT above the total, a date in the future), with its code: never
+ * the document's data.
  *
  * The supplier is the one printed (`pennylaneId: null`): ReceiptReaderService
  * replaces it with the company's own when it exists.
@@ -145,17 +178,17 @@ export function toExtraction(reading: ReceiptReading): Extraction {
   if (reading.receiptCount < 1) {
     throw new ReceiptRejectedError('RECEIPT_UNREADABLE');
   }
-  if (new Set(reading.vatRates).size > 1) {
-    throw new ReceiptRejectedError('RECEIPT_SEVERAL_VAT_RATES');
-  }
   // French rates only (decision 016): another rate, or none printed, would
   // make an invoice the accountant must complete in Pennylane
-  if (reading.vatRates.length === 0) {
+  if (reading.vatLines.length === 0) {
     throw new ReceiptRejectedError('RECEIPT_NO_VAT_RATE');
   }
-  // one distinct rate (checked above); 5.5 → 550
-  const vatRateBasisPoints = Math.round(reading.vatRates[0] * 100);
-  if (!transformFrenchVatRateToPennylaneVatRate(vatRateBasisPoints)) {
+  const printedLines = reading.vatLines.map(toPrintedVatLine);
+  if (
+    printedLines.some(
+      (line) => !transformFrenchVatRateToPennylaneVatRate(line.rateBasisPoints),
+    )
+  ) {
     throw new ReceiptRejectedError('RECEIPT_FOREIGN_VAT_RATE');
   }
 
@@ -164,18 +197,28 @@ export function toExtraction(reading: ReceiptReading): Extraction {
   if (reading.totalAmount === null) {
     throw new ReceiptRejectedError('RECEIPT_MISSING_TOTAL');
   }
-  if (reading.vatAmount === null) {
+  const totalCents = toCents(reading.totalAmount);
+  // the total VAT printed, else the VAT of every rate added up
+  const linesVatCents = printedLines.map((line) => line.vatCents);
+  const vatCents =
+    reading.vatAmount !== null
+      ? toCents(reading.vatAmount)
+      : linesVatCents.every((cents) => cents !== null)
+        ? sum(linesVatCents)
+        : null;
+  if (vatCents === null) {
     throw new ReceiptRejectedError('RECEIPT_MISSING_VAT');
   }
-  if (reading.totalAmount < 0 || reading.vatAmount < 0) {
+  if (totalCents < 0 || vatCents < 0) {
     throw new ReceiptRejectedError('RECEIPT_CREDIT_NOTE');
   }
-  if (reading.totalAmount === 0) {
+  if (totalCents === 0) {
     throw new ReceiptRejectedError('RECEIPT_ZERO_TOTAL');
   }
-  if (reading.vatAmount > reading.totalAmount) {
+  if (vatCents > totalCents) {
     throw new ReceiptRejectedError('RECEIPT_VAT_ABOVE_TOTAL');
   }
+  const vatLines = toVatLines(printedLines, totalCents, vatCents);
   const issuedOn = parseDay(reading.issuedOn);
   if (!issuedOn) throw new ReceiptRejectedError('RECEIPT_MISSING_DATE');
   if (issuedOn > addDays(new Date(), FUTURE_TOLERANCE_DAYS)) {
@@ -211,9 +254,89 @@ export function toExtraction(reading: ReceiptReading): Extraction {
     },
     issuedOn,
     dueOn,
-    totalCents: toCents(reading.totalAmount),
-    vatCents: toCents(reading.vatAmount),
-    vatRateBasisPoints,
+    totalCents,
+    vatCents,
+    vatLines,
     currency,
   };
+}
+
+/** A rate printed, with its amounts in cents, `null` when not printed. */
+type PrintedVatLine = {
+  rateBasisPoints: number;
+  netCents: number | null;
+  vatCents: number | null;
+  grossCents: number | null;
+};
+
+/** 5.5 → 550, amounts in cents. */
+function toPrintedVatLine(
+  line: ReceiptReading['vatLines'][number],
+): PrintedVatLine {
+  const cents = (units: number | null) =>
+    units === null ? null : toCents(units);
+  return {
+    rateBasisPoints: Math.round(line.rate * 100),
+    netCents: cents(line.netAmount),
+    vatCents: cents(line.vatAmount),
+    grossCents: cents(line.grossAmount),
+  };
+}
+
+/**
+ * The lines of the invoice, as read, one rate or several, a rate printed
+ * twice kept twice: each needs its VAT and its base (printed, or its
+ * amount VAT included minus its VAT), its VAT matching base × rate, and the
+ * lines adding up to the totals within a cent per line (rounding), that
+ * cent going to the largest line so they add up exactly.
+ */
+function toVatLines(
+  printedLines: PrintedVatLine[],
+  totalCents: number,
+  vatCents: number,
+): ExtractedVatLine[] {
+  const lines = printedLines.map((line) => {
+    const lineVatCents = line.vatCents;
+    const netCents =
+      line.netCents ??
+      (line.grossCents === null || lineVatCents === null
+        ? null
+        : line.grossCents - lineVatCents);
+    if (lineVatCents === null || netCents === null) {
+      throw new ReceiptRejectedError('RECEIPT_VAT_BREAKDOWN_UNREADABLE');
+    }
+    const expectedVatCents = (netCents * line.rateBasisPoints) / 10_000;
+    if (
+      Math.abs(lineVatCents - expectedVatCents) >
+      Math.max(VAT_TOLERANCE_CENTS, expectedVatCents * VAT_TOLERANCE_RATIO)
+    ) {
+      throw new ReceiptRejectedError('RECEIPT_VAT_BREAKDOWN_UNREADABLE');
+    }
+    return {
+      rateBasisPoints: line.rateBasisPoints,
+      netCents,
+      vatCents: lineVatCents,
+    };
+  });
+
+  const vatGap = vatCents - sum(lines.map((line) => line.vatCents));
+  const netGap =
+    totalCents - vatCents - sum(lines.map((line) => line.netCents));
+  if (Math.abs(vatGap) > lines.length || Math.abs(netGap) > lines.length) {
+    throw new ReceiptRejectedError('RECEIPT_VAT_BREAKDOWN_UNREADABLE');
+  }
+  const largest = lines.reduce((a, b) => (b.netCents > a.netCents ? b : a));
+  return lines.map((line) =>
+    line === largest
+      ? {
+          ...line,
+          netCents: line.netCents + netGap,
+          vatCents: line.vatCents + vatGap,
+        }
+      : line,
+  );
+}
+
+function sum(values: readonly (number | null)[]): number {
+  return values.reduce<number>((total, value) => total + (value ?? 0), 0);
 }

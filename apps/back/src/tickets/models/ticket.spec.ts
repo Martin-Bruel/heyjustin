@@ -23,7 +23,7 @@ const invoiceDetails = new InvoiceDetails({
   dueOn: new Date('2026-11-01'),
   totalCents: 1200,
   vatCents: 200,
-  vatRateBasisPoints: 2000,
+  vatLines: [{ rateBasisPoints: 2000, netCents: 1000, vatCents: 200 }],
   currency: 'EUR',
 });
 const pennylaneInfo = new PennylaneInfo(1, 2, new Date('2026-11-21T10:00:00Z'));

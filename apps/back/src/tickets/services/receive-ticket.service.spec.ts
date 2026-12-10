@@ -51,7 +51,7 @@ const extraction: Extraction = {
   dueOn: new Date('2026-11-01'),
   totalCents: 1200,
   vatCents: 200,
-  vatRateBasisPoints: 2000,
+  vatLines: [{ rateBasisPoints: 2000, netCents: 1000, vatCents: 200 }],
   currency: 'EUR',
 };
 

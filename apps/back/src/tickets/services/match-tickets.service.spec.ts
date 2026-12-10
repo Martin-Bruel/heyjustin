@@ -62,7 +62,13 @@ function pendingTicket(
       dueOn: new Date(options.dueOn ?? issuedOn),
       totalCents: options.totalCents ?? 1200,
       vatCents: 200,
-      vatRateBasisPoints: 2000,
+      vatLines: [
+        {
+          rateBasisPoints: 2000,
+          netCents: (options.totalCents ?? 1200) - 200,
+          vatCents: 200,
+        },
+      ],
       currency: 'EUR',
     }),
   );

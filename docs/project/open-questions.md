@@ -24,8 +24,9 @@ Settle these before building on them; turn a settled point into a decision recor
   of receipts): ~0.003 to 0.005 $ per receipt with Large 4 at `low`,
   whatever the document, more with a long supplier list. A fixed cost per
   page (Mistral Document AI) is an option if it becomes an issue.
-- Several VAT rates and credit notes are rejected (decision 010), and so is
-  a VAT rate that is not French or not printed (decision 016).
+- Credit notes are rejected (decision 010), and so is a VAT rate that is
+  not French or not printed (decision 016), and several rates without the
+  VAT of each (decision 029).
 - With `openai-compatible`, PDF support depends on the server: Mistral reads
   images and PDF, many local servers only images.
 - Bank matching on several app instances: the job runs in memory, it would
