@@ -29,6 +29,9 @@ import { RECEIPT_READING_PROMPT } from './receipt-reading.prompt.js';
  */
 export const MAX_SUPPLIERS_SENT = 1_000;
 
+/** Longest note of the sender sent to the AI: a hint, not a text to read. */
+export const MAX_NOTE_LENGTH = 300;
+
 /**
  * Reads a receipt in one AI call (the facts printed on it, and which known
  * supplier issued it), then decides in code (decision 012: the AI proposes,
@@ -49,9 +52,14 @@ export class ReceiptReaderService {
    * A complete extraction, or throws a ReceiptReadingError: the receipt is
    * refused or unreadable, the AI failed, or the company's suppliers could
    * not be listed (its `code` is safe to keep). Any other error is an
-   * incident, thrown as is.
+   * incident, thrown as is. `note`: what the sender wrote with the document
+   * (a hint, such as the supplier's name on a blurry photo), or `null`.
    */
-  async read(document: AiDocument, companyId: string): Promise<Extraction> {
+  async read(
+    document: AiDocument,
+    companyId: string,
+    note: string | null,
+  ): Promise<Extraction> {
     const startedAt = Date.now();
     try {
       // the company's suppliers, to find the one that issued the receipt (not
@@ -62,14 +70,20 @@ export class ReceiptReaderService {
       const suppliers = this.normalizeSupplierIdentifiers(
         await this.pennylaneSuppliersService.list(companyId),
       ).sort((a, b) => a.id - b.id);
-      // one AI call: the facts printed on the document, and which of the known
-      // suppliers issued it (the first MAX_SUPPLIERS_SENT are sent)
+      // one AI call: the facts printed on the document (helped by the
+      // sender's note), and which of the known suppliers issued it (the first
+      // MAX_SUPPLIERS_SENT are sent)
       const reading = await this.documentReaderService.read({
         document,
         schema: receiptReadingSchema,
         schemaName: 'receipt',
         instructions: RECEIPT_READING_PROMPT,
-        context: transformSuppliersToContext(suppliers),
+        context: [
+          transformNoteToContext(note),
+          transformSuppliersToContext(suppliers),
+        ]
+          .filter((part) => part !== '')
+          .join('\n\n'),
         label: 'receipt-reading',
       });
       // every check, then the conversion: the supplier as printed
@@ -88,6 +102,7 @@ export class ReceiptReaderService {
         {
           durationMs: Date.now() - startedAt,
           supplierMatched: supplier.pennylaneId !== null,
+          withNote: note !== null,
         },
       );
       this.logger.debug(
@@ -222,7 +237,20 @@ export class ReceiptReaderService {
 }
 
 /**
- * The text sent with the document: one line per supplier,
+ * The sender's note, on one line and cut to MAX_NOTE_LENGTH: a line break
+ * cannot start a new "instruction", a long text cannot drown the prompt.
+ * Empty when there is none.
+ */
+function transformNoteToContext(note: string | null): string {
+  const flattenedNote = (note ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_NOTE_LENGTH);
+  return flattenedNote ? `Note from the sender: ${flattenedNote}` : '';
+}
+
+/**
+ * The known suppliers sent with the document: one line per supplier,
  * `id | name | VAT number | SIREN`. A line break in a name cannot start a
  * new "instruction".
  */

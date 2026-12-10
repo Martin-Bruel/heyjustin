@@ -28,9 +28,8 @@ import {
  * 3. Correct each expected file by hand: it is what the reading should give.
  * 4. `npm run eval`: reads every receipt and compares with its expected file.
  *
- * The run: `EVAL_MODEL` (default: AI_EXTRACTION_MODEL), `EVAL_REASONING`
- * (low | medium | high; default: the model's own), with AI_API_KEY
- * (Mistral). No known suppliers are sent: the supplier is the printed one.
+ * The run: `EVAL_MODEL` (default: AI_EXTRACTION_MODEL), at its default
+ * reasoning as in the app, with AI_API_KEY (Mistral). No known suppliers are sent: the supplier is the printed one.
  * Each run is also saved in eval/results/ (gitignored).
  */
 
@@ -47,7 +46,6 @@ const MIME_TYPES: Record<string, string> = {
 const isRecording = process.env.EVAL_RECORD === '1';
 const model =
   process.env.EVAL_MODEL?.trim() || process.env.AI_EXTRACTION_MODEL?.trim();
-const reasoning = process.env.EVAL_REASONING?.trim() || null;
 
 /** What a receipt should read as: its values, or why it is refused. */
 type Expected = ExpectedValues | { errorCode: string };
@@ -123,7 +121,7 @@ function compare(read: Expected, expected: Expected): string {
   return wrongFields.length === 0 ? 'ok' : wrongFields.join(', ');
 }
 
-describe(`Receipt reading: ${model} (reasoning: ${reasoning ?? 'default'})`, () => {
+describe(`Receipt reading: ${model}`, () => {
   it('reads the dataset', async () => {
     const apiKey = process.env.AI_API_KEY?.trim();
     if (!apiKey || !model) {
@@ -160,8 +158,7 @@ describe(`Receipt reading: ${model} (reasoning: ${reasoning ?? 'default'})`, () 
                 provider: 'mistral',
                 apiKey,
                 extractionModel: model,
-                reasoningEffort: reasoning,
-              } as AiConfig)(model),
+              } satisfies AiConfig)(model),
             },
             // one attempt: the duration is the reading's, a failure shows
             defaults: { timeout: '180s', retry: { attempts: 1 } },
@@ -198,6 +195,8 @@ describe(`Receipt reading: ${model} (reasoning: ${reasoning ?? 'default'})`, () 
             filename: receipt,
           },
           'eval',
+          // no sender's note: the document alone
+          null,
         );
         read = toExpected(extraction);
       } catch (error) {
@@ -232,7 +231,6 @@ describe(`Receipt reading: ${model} (reasoning: ${reasoning ?? 'default'})`, () 
     const durations = results.map((result) => result.durationS);
     const summary = {
       model,
-      reasoning: reasoning ?? 'default',
       receipts: results.length,
       ok: results.filter((result) => result.verdict === 'ok').length,
       medianDurationS: durations.sort((a, b) => a - b)[
@@ -251,7 +249,7 @@ describe(`Receipt reading: ${model} (reasoning: ${reasoning ?? 'default'})`, () 
     );
     console.log(summary);
     mkdirSync(RESULTS_DIR, { recursive: true });
-    const runName = `${new Date().toISOString().replace(/[:.]/g, '-')}-${model}-${reasoning ?? 'default'}`;
+    const runName = `${new Date().toISOString().replace(/[:.]/g, '-')}-${model}`;
     writeFileSync(
       join(RESULTS_DIR, `${runName}.json`),
       `${JSON.stringify({ summary, results }, null, 2)}\n`,

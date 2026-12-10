@@ -27,10 +27,11 @@ import { TicketReactionService } from './ticket-reaction.service.js';
 
 /** The AI is an edge: faked by its result (its own spec uses a fake model). */
 function fakeReceiptReader(result: Extraction | Error) {
-  const reads: { document: unknown; companyId: string }[] = [];
+  const reads: { document: unknown; companyId: string; note: string | null }[] =
+    [];
   const reader = {
-    read: async (document: unknown, companyId: string) => {
-      reads.push({ document, companyId });
+    read: async (document: unknown, companyId: string, note: string | null) => {
+      reads.push({ document, companyId, note });
       if (result instanceof Error) throw result;
       return result;
     },
@@ -127,7 +128,8 @@ describe('ReceiveTicketService', () => {
     expect(ticket!.userId).toBe('u1');
     expect(ticket!.companyId).toBe('c1');
     expect(tickets.files.get(ticket!.id)).toBe(file);
-    expect(reads).toEqual([{ document: file, companyId: 'c1' }]);
+    // the caption goes with it, as a hint
+    expect(reads).toEqual([{ document: file, companyId: 'c1', note: 'lunch' }]);
   });
 
   it('ignores a message delivered twice, without downloading it again', async () => {

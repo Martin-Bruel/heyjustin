@@ -93,6 +93,12 @@ describe('the recap', () => {
     expect(recap).toContain('VAT (10%): €6.51\nVAT (20%): €3.00');
   });
 
+  it('tells how to correct a misread: cancel, send again with a hint', () => {
+    expect(englishRecap(invoiceDetailsWith())).toContain(
+      'Something wrong? Cancel, then send the receipt again with a hint as its caption (e.g. "supplier: ASF").',
+    );
+  });
+
   it('ends the recap with the summary command', () => {
     expect(englishRecap(invoiceDetailsWith())).toMatch(
       /Send "summary" anytime to see what became of your receipts\.$/,
@@ -111,6 +117,7 @@ describe('the recap', () => {
         'Total TTC : 1\u202f234,56\u00a0€',
         'TVA (20\u00a0%) : 205,76\u00a0€',
         '',
+        'Une erreur ? Annulez, puis renvoyez le justificatif avec une précision en légende (ex. : « fournisseur : ASF »).',
         'Envoyez « résumé » à tout moment pour savoir ce que sont devenus vos justificatifs.',
       ].join('\n'),
     );

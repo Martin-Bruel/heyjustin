@@ -89,6 +89,8 @@ export class ReceiveTicketService {
       const extraction = await this.receiptReaderService.read(
         file,
         ticket.companyId,
+        // a hint, e.g. the supplier's name on a blurry photo sent again
+        ticket.caption,
       );
       ticket.recordInvoiceDetails(new InvoiceDetails(extraction));
     } catch (error) {

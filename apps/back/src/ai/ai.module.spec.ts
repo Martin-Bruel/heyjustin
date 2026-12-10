@@ -51,7 +51,7 @@ describe('AiModule', () => {
 
     expect(describeModel(models, AI_MODELS.extraction)).toEqual({
       provider: 'mistral.chat',
-      modelId: 'mistral-large-4',
+      modelId: 'mistral-small-2603',
     });
   });
 

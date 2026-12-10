@@ -8,14 +8,11 @@ export const AI_MODELS = {
 } as const;
 
 /**
- * The extraction model of the saas edition, fixed in code with its reasoning
- * (decision 015): a weaker model reads receipts wrong (Small 4 misread a
- * blurry photo), which costs more than it saves. Pinned, not `-latest`.
+ * The extraction model of the saas edition, fixed in code (decisions 015 and
+ * 030): Mistral Small, 2 to 5 s per receipt, at its default reasoning.
+ * Pinned, not `-latest`: a new version is measured with the bench first.
  */
 export const SAAS_EXTRACTION_MODEL = {
   provider: 'mistral',
-  modelId: 'mistral-large-4',
-  // the least Large 4 accepts (low | medium | high): ~900 output tokens per
-  // receipt instead of ~2 400 by default
-  reasoningEffort: 'low',
+  modelId: 'mistral-small-2603',
 } as const;

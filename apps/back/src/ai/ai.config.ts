@@ -10,12 +10,11 @@ export type AiProvider = (typeof AI_PROVIDERS)[number];
 const nonEmpty = z.string().trim().min(1);
 
 /**
- * The AI depends on the edition (decision 015):
- * - saas: Mistral Large 4 at low reasoning, fixed in code; only the key is
- *   configured;
- * - self-hosted: the provider and the model are chosen by config, the
- *   reasoning is the model's default. Changing them is a restart, not a
- *   code change.
+ * The AI depends on the edition (decisions 015 and 030), the model at its
+ * default reasoning:
+ * - saas: Mistral Small, fixed in code; only the key is configured;
+ * - self-hosted: the provider and the model are chosen by config. Changing
+ *   them is a restart, not a code change.
  */
 export const aiConfig = validatedConfig(
   'ai',
@@ -52,7 +51,6 @@ export const aiConfig = validatedConfig(
         provider: SAAS_EXTRACTION_MODEL.provider,
         apiKey: env.AI_API_KEY,
         extractionModel: SAAS_EXTRACTION_MODEL.modelId,
-        reasoningEffort: SAAS_EXTRACTION_MODEL.reasoningEffort,
       };
     }
     return env.AI_PROVIDER === 'mistral'
@@ -60,8 +58,6 @@ export const aiConfig = validatedConfig(
           provider: env.AI_PROVIDER,
           apiKey: env.AI_API_KEY,
           extractionModel: env.AI_EXTRACTION_MODEL,
-          // the model's default
-          reasoningEffort: null,
         }
       : {
           provider: env.AI_PROVIDER,

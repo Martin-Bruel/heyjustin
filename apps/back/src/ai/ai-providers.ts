@@ -13,22 +13,15 @@ type ModelFactory = (modelId: string) => AiModelDefinition;
  * Keys are passed explicitly, from the validated config: the SDKs would
  * otherwise read their own variables (MISTRAL_API_KEY…) silently.
  *
- * Provider-specific settings go here too (`providerOptions` of the model
- * definition), so callers stay provider-neutral.
+ * Provider-specific settings would go here too (`providerOptions` of the
+ * model definition), so callers stay provider-neutral.
  */
 export function createModelFactory(config: AiConfig): ModelFactory {
   switch (config.provider) {
     case 'mistral': {
       const mistralProvider = createMistral({ apiKey: config.apiKey });
-      const { reasoningEffort } = config;
-      return (modelId) => ({
-        model: mistralProvider(modelId),
-        // set by the saas edition only; otherwise the model's default
-        // (decision 015)
-        ...(reasoningEffort
-          ? { providerOptions: { mistral: { reasoningEffort } } }
-          : {}),
-      });
+      // at the model's default reasoning (decision 030)
+      return (modelId) => ({ model: mistralProvider(modelId) });
     }
     case 'openai-compatible': {
       const openAiCompatibleProvider = createOpenAICompatible({

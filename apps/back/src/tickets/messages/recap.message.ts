@@ -32,6 +32,7 @@ const RECAP_TEXT: Localized<(recap: Recap) => string> = {
       `Total (incl. VAT): ${recap.total}`,
       ...recap.vatLines.map((line) => `VAT (${line.rate}): ${line.vat}`),
       '',
+      'Something wrong? Cancel, then send the receipt again with a hint as its caption (e.g. "supplier: ASF").',
       `Send "${recap.summaryCommand}" anytime to see what became of your receipts.`,
     ),
   fr: (recap) =>
@@ -43,6 +44,7 @@ const RECAP_TEXT: Localized<(recap: Recap) => string> = {
       `Total TTC : ${recap.total}`,
       ...recap.vatLines.map((line) => `TVA (${line.rate}) : ${line.vat}`),
       '',
+      'Une erreur ? Annulez, puis renvoyez le justificatif avec une précision en légende (ex. : « fournisseur : ASF »).',
       `Envoyez « ${recap.summaryCommand} » à tout moment pour savoir ce que sont devenus vos justificatifs.`,
     ),
 };
@@ -54,7 +56,9 @@ const BUTTON_LABELS: Localized<{ validate: string; cancel: string }> = {
 
 /**
  * The recap of what was read, sent for validation with its buttons. Nothing
- * is sent after it: it names the summary command (decision 023).
+ * is sent after it: it names the summary command (decision 023). A misread
+ * is corrected by sending the receipt again with a hint as its caption
+ * (decision 031).
  */
 export function recapMessage(
   invoiceDetails: InvoiceDetails,
