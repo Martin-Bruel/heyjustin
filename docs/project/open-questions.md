@@ -11,14 +11,23 @@ Settle these before building on them; turn a settled point into a decision recor
   to the original ticket.
 - **Files of final tickets:** the schema says files are deleted once a
   ticket is final; nothing does it yet.
+- **Invoices issued by a platform on behalf of a third party** (Uber: "issued
+  in the name and on behalf of DRIVELINK 16 by Uber B.V.", printing Uber's
+  VAT number and Dutch registry number): legally the supplier is the
+  driver's company (its SIREN, when printed), not Uber. Every ride has
+  another driver: one new Pennylane supplier per ride. Many accountants
+  group them under "Uber". To settle with an accountant, then apply it in
+  the prompt or in the supplier matching. The bench expects the driver's
+  company for now (2026-12-10).
 - **Reaction failure:** reactions are sent at the end of a step only
   (decision 014); a failed one leaves the ticket saved with an outdated
   `displayedReaction`, never retried. A job resyncing them?
 
 ## Not built yet
 
-- Extraction accuracy is not measured: no evaluation set of real receipts
-  yet. Needed before changing the model, the provider or the prompt.
+- The reading bench (decision 030) has 9 receipts: to grow (blurry photos,
+  several-rate receipts, platform invoices), and to run before changing the
+  model, the provider or the prompt.
 - AI cost is not reported: no `pricing` on the models (tokens are logged).
 - Subscriptions will have to cap the AI tokens per company (or the number
   of receipts): ~0.003 to 0.005 $ per receipt with Large 4 at `low`,
@@ -34,7 +43,7 @@ Settle these before building on them; turn a settled point into a decision recor
 - A failed import is not retried: the user sends the receipt again (and the
   AI reads it again).
 - Supplier matching accuracy is not measured (only `supplierMatched` is
-  logged): to check on real receipts, with the evaluation set.
+  logged): the bench sends no known suppliers; to add to it.
 - Enrich new suppliers (improvement): Pennylane's web app finds a company
   in its directory and fills its identifiers (easyJet: VAT number…), its
   API v2 does not. Ours are created with the name and the identifiers read

@@ -7,10 +7,10 @@ export const RECEIPT_READING_PROMPT = `You read expense receipts and invoices fo
 
 Report the facts printed on the document, exactly as printed:
 - Never guess or compute a value that is not printed. When a field is not printed or cannot be read, answer null.
-- The total is the amount paid, VAT included. The VAT is the total VAT amount, not a rate.
+- The total is the invoice's total VAT included, not the amount left to pay (0 on an invoice already paid). The VAT is the total VAT amount, not a rate.
 - List every VAT rate printed on the document, even if there are several, with the amounts printed for it in the VAT breakdown (base before VAT, VAT, amount VAT included). A receipt with a single rate often prints no breakdown: its amount VAT included is then the total, and its VAT the total VAT.
 - The supplier is the merchant or company that issued the document, not the customer. Its VAT number and SIREN are the ones of the issuer, not of the customer.
-- Dates are written YYYY-MM-DD. Read day-first dates (31/01/2026) as used in Europe unless the document clearly says otherwise.
+- Dates are written YYYY-MM-DD. Read day-first dates (31/01/2026) as used in Europe unless the document clearly says otherwise. A short date with a two-digit year is day, month, year, and the year is 20YY: 15/07/26 is 2026-07-15.
 - Amounts are decimal numbers in currency units: 1 234,56 € is 1234.56.
 
 A list of known suppliers may follow the document. If one of them issued the document, answer its id in matchedSupplierId:

@@ -22,6 +22,11 @@ lerna-debug.log*
 /coverage
 /.nyc_output
 
+# Receipt reading bench: real receipts (personal data) and their results
+/eval/dataset/*
+!/eval/dataset/.gitkeep
+/eval/results
+
 # IDEs and editors
 /.idea
 .project
