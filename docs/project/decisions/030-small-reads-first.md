@@ -1,8 +1,9 @@
 # 030: Small reads every receipt, Large reads again on request, measured by a bench
 
-Date: 2026-12-10 · Status: accepted, applied with the Read again / Retry
-buttons (issue #15) · Supersedes the saas model of
-[015](015-editions.md) once applied · Issue #13
+Date: 2026-12-10 · Status: accepted; Large reading again on request
+superseded by [031](031-caption-as-hint.md) (the sender's caption as a
+hint), Small alone at its default reasoning · Supersedes the saas model of
+[015](015-editions.md) · Issue #13
 
 ## Context
 

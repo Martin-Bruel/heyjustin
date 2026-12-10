@@ -1,6 +1,6 @@
 # 015: Two editions, self-hosted and saas, chosen by HEYJUSTIN_EDITION
 
-Date: 2026-11-26 · Status: accepted · Amends [010](010-ai-extraction.md) and [011](011-pennylane-api-token.md) · The saas model superseded by [030](030-small-reads-first.md) (Small first, Large on request) once issue #15 is done
+Date: 2026-11-26 · Status: accepted · Amends [010](010-ai-extraction.md) and [011](011-pennylane-api-token.md) · The saas model superseded by [030](030-small-reads-first.md) and [031](031-caption-as-hint.md): Mistral Small, at its default reasoning
 
 ## Context
 

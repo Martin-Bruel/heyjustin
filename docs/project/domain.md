@@ -19,7 +19,7 @@ employee sees the progress through a reaction on their message.
 | **Ticket** | One receipt sent by a user, followed from reception to accounting. |
 | **Source message** | The user's message carrying the receipt: channel + message id. Idempotency key, target of reactions and replies. |
 | **Invoice details** | What the ticket's supplier invoice is made of (`InvoiceDetails`), recorded once from the reading of the receipt ([decision 019](decisions/019-invoice-details-owned-by-tickets.md)): the supplier the invoice goes to (the existing one as Pennylane has it, or a new one as read: name, VAT number, SIREN), date, total (VAT included) and VAT in cents, one VAT line per rate (rate in basis points, base and VAT in cents, adding up to the totals: [decision 029](decisions/029-several-vat-rates.md)), currency. Owned by the `tickets` module; `receipts` only gives the reading result (`Extraction`). |
-| **Recap** | The message showing the invoice details, with *Validate* / *Cancel* buttons. |
+| **Recap** | The message showing the invoice details, with *Validate* / *Cancel* buttons. A misread is corrected by cancelling and sending the receipt again with a hint as its caption ([decision 031](decisions/031-caption-as-hint.md)). |
 | **Reaction** | The emoji put on the source message to show the ticket progress. |
 
 User-facing texts are in each user's language (`User.language`, French by
@@ -68,7 +68,9 @@ No reaction before the import: the conversation shows the progress
    the user sees "is typing…" until the recap (best-effort).
 5. `receipts` lists the company's Pennylane suppliers (no token or
    Pennylane down → `FAILED`, ❌).
-6. Reading, one AI call with the file and the suppliers
+6. Reading, one AI call with the file, the message's caption as a hint
+   (the supplier's name on a blurry photo,
+   [decision 031](decisions/031-caption-as-hint.md)) and the suppliers
    ([decision 010](decisions/010-ai-extraction.md)); the receipt is attached
    to an existing supplier or marked as new
    ([decision 012](decisions/012-supplier-matching.md)): success → the
@@ -183,6 +185,7 @@ loaded only when configured (at least one is required).
 with `AI_PROVIDER` and `AI_EXTRACTION_MODEL`, at the model's default
 reasoning; `PENNYLANE_API_TOKEN` creates a default company,
 [decision 011](decisions/011-pennylane-api-token.md)) or `saas` (our
-service: Mistral Large 4 at low reasoning, fixed in code; those variables
+service: Mistral Small at its default reasoning, fixed in code
+([decision 030](decisions/030-small-reads-first.md)); those variables
 are refused). Pennylane tokens are per company, stored encrypted with
 `SECRETS_ENCRYPTION_KEY`.
