@@ -1,6 +1,6 @@
 # 011: Pennylane through the API v2, one company token per company
 
-Date: 2026-11-25 · Status: accepted
+Date: 2026-11-25 · Status: accepted · The saas token set from the website: [032](032-onboarding-website.md)
 
 ## Context
 

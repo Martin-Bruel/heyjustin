@@ -10,6 +10,7 @@ Pennylane. Backend: NestJS in `apps/back`, Prisma + PostgreSQL (`docker-compose.
 - Domain, ticket lifecycle, modules: [docs/project/domain.md](docs/project/domain.md).
 - Past decisions: [docs/project/decisions/](docs/project/decisions/). Do not
   reopen one silently: propose a new record that supersedes it.
+- Brand (logo, icon, colours, typeface): [docs/brand/](docs/brand/README.md).
 - Undecided points: [docs/project/open-questions.md](docs/project/open-questions.md).
   Ask before building on one.
 - Next to build: the GitHub issues of the repository (`gh issue list`).

@@ -52,14 +52,11 @@ Settle these before building on them; turn a settled point into a decision recor
   SIREN/SIRET), keeping only unambiguous results (one match, same name or
   postcode); or check whether Pennylane enriches a supplier created with a
   `reg_no`.
-- An expired Pennylane token (401): how the company is told.
-- User onboarding: users are inserted by hand today.
 - Channel selection per install (self-hosting).
 - Stuck tickets recovery: a ticket left `RECEIVED` or `IMPORTING` after a
   restart is never resumed (the import is not safe to run again since
   decision 020: a resume would look the invoice up by `external_reference`).
 - Ticket ids are UUID v4 (`randomUUID`), while Prisma defaults to v7.
-- Authentication, before any HTTP API.
 
 ## Product (later)
 
