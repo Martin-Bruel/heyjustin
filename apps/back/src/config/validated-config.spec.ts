@@ -59,7 +59,12 @@ describe('validatedConfig', () => {
 describe('appConfig', () => {
   it('defaults to development on port 3000, self-hosted', () => {
     const config = withEnv(
-      { NODE_ENV: undefined, PORT: undefined, HEYJUSTIN_EDITION: undefined },
+      {
+        NODE_ENV: undefined,
+        PORT: undefined,
+        HEYJUSTIN_EDITION: undefined,
+        WEB_URL: undefined,
+      },
       () => appConfig(),
     );
     expect(config).toEqual({
@@ -67,7 +72,15 @@ describe('appConfig', () => {
       nodeEnv: 'development',
       isProduction: false,
       port: 3000,
+      webOrigin: null,
     });
+  });
+
+  it("allows the website's origin to call the API (CORS)", () => {
+    const config = withEnv({ WEB_URL: 'https://heyjustin.fr/some/path' }, () =>
+      appConfig(),
+    );
+    expect(config.webOrigin).toBe('https://heyjustin.fr');
   });
 
   it('refuses an unknown edition', () => {

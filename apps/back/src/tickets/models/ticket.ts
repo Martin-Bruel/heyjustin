@@ -26,6 +26,12 @@ import { addDays } from '../../utils/index.js';
 const MANUAL_AFTER_DAYS = 10;
 /** Paid a few days before the invoice is dated (an order invoiced when shipped). */
 const PAID_BEFORE_ISSUE_DAYS = 3;
+/**
+ * How long a receipt waits for its company to connect Pennylane: less than
+ * WhatsApp's 24-hour window, opened by the user's message, so the recap that
+ * follows the connection is never a template (decision 034).
+ */
+const CONNECTION_WAIT_HOURS = 23;
 
 /** The days a payment is looked for, both included. */
 export interface PaymentWindow {
@@ -82,17 +88,22 @@ export class Ticket {
   }
 
   /** A new ticket for a document just received on a messaging channel. */
-  static create(props: {
+  static create({
+    beforeConnection = false,
+    ...props
+  }: {
     id: string;
     companyId: string;
     userId: string;
     source: SourceMessage;
     caption?: string | null;
+    /** received before its company connected Pennylane (decision 034) */
+    beforeConnection?: boolean;
   }): Ticket {
     return new Ticket({
       ...props,
       caption: props.caption ?? null,
-      state: { status: 'RECEIVED' },
+      state: { status: 'RECEIVED', beforeConnection },
       displayedReaction: null,
       createdAt: new Date(),
     });
@@ -158,10 +169,48 @@ export class Ticket {
     return this._state.status === 'PENDING_MATCH';
   }
 
+  /**
+   * Until when it waits for its company to connect Pennylane, and the
+   * connection link is valid (decision 034).
+   */
+  /**
+   * Whether it is its user's receipt waiting for the connection to
+   * Pennylane: being read, or read, before it (decision 034). One per user,
+   * held by the database.
+   */
+  get isWaitingForConnection(): boolean {
+    const state = this._state;
+    return (
+      state.status === 'AWAITING_CONNECTION' ||
+      (state.status === 'RECEIVED' && state.beforeConnection)
+    );
+  }
+
+  get connectionExpiresAt(): Date {
+    return new Date(
+      this.createdAt.getTime() + CONNECTION_WAIT_HOURS * 60 * 60 * 1000,
+    );
+  }
+
   /** The receipt data has been read: the recap can be sent for validation. */
   recordInvoiceDetails(invoiceDetails: InvoiceDetails) {
     this.stateAllowing('recordInvoiceDetails');
     this._state = { status: 'AWAITING_VALIDATION', invoiceDetails };
+  }
+
+  /**
+   * Read before the company connected Pennylane (without its suppliers):
+   * waits for the connection, then is read again (decision 034).
+   */
+  awaitConnection(invoiceDetails: InvoiceDetails) {
+    this.stateAllowing('awaitConnection');
+    this._state = { status: 'AWAITING_CONNECTION', invoiceDetails };
+  }
+
+  /** The company connected Pennylane: read again, with its suppliers. */
+  restartReading() {
+    this.stateAllowing('restartReading');
+    this._state = { status: 'RECEIVED', beforeConnection: false };
   }
 
   /** The same document was already sent before. */
@@ -218,7 +267,7 @@ export class Ticket {
       status: 'FAILED',
       errorCode,
       // keep the invoice details, if the failure happened after the reading
-      invoiceDetails: state.status === 'RECEIVED' ? null : state.invoiceDetails,
+      invoiceDetails: 'invoiceDetails' in state ? state.invoiceDetails : null,
     };
   }
 

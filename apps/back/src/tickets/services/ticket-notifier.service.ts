@@ -10,6 +10,7 @@ import type { InvoiceDetails } from '../models/invoice-details.js';
 import type { Reaction } from '../models/reaction.js';
 import type { SourceMessage } from '../models/source-message.js';
 import type { Ticket } from '../models/ticket.js';
+import { previewMessage } from '../messages/preview.message.js';
 import { EMOJI_BY_REACTION } from '../messages/reaction-emoji.js';
 import { recapButtons, recapMessage } from '../messages/recap.message.js';
 import {
@@ -116,6 +117,25 @@ export class TicketNotifierService {
       'Validation requested',
       TICKET_LOG_EVENTS.validationRequested,
     );
+  }
+
+  /**
+   * Sends what was read, as a reply to the user's message, with the link to
+   * connect Pennylane (decision 034). Throws when it cannot be sent: without
+   * the link the company could never connect from it.
+   */
+  async sendPreview(
+    ticket: Ticket,
+    invoiceDetails: InvoiceDetails,
+    connectionLink: string,
+  ): Promise<void> {
+    const user = await this.recipientOf(ticket);
+    await this.messagingGateway.send({
+      channel: ticket.source.channel,
+      recipientId: user.externalId,
+      text: previewMessage(invoiceDetails, connectionLink, user.language),
+      replyToMessageId: ticket.source.messageId,
+    });
   }
 
   /**

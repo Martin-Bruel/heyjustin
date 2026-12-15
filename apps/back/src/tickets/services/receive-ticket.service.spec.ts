@@ -1,3 +1,5 @@
+import type { CompanyRepository } from '../../companies/index.js';
+import type { CreateConnectionLinkService } from '../../onboarding/index.js';
 import { Logger } from '../../logging/index.js';
 import { MessagingGateway } from '../../messaging/index.js';
 import {
@@ -9,6 +11,7 @@ import type { User } from '../../users/index.js';
 import { InvoiceDetails } from '../models/invoice-details.js';
 import { SourceMessage } from '../models/source-message.js';
 import { TicketFile } from '../models/ticket-file.js';
+import { Ticket } from '../models/ticket.js';
 import {
   RecordingStrategy,
   discordDown,
@@ -85,7 +88,14 @@ function incomingDocument() {
 }
 const { document } = incomingDocument();
 
-function setup(readerResult: Extraction | Error = extraction) {
+/**
+ * `isPennylaneConnected`: whether alice's company has its token;
+ * `withConnectionLinks`: whether onboarding gives connection links (saas).
+ */
+function setup(
+  readerResult: Extraction | Error = extraction,
+  { isPennylaneConnected = true, withConnectionLinks = true } = {},
+) {
   const { repository, ...tickets } = inMemoryTickets();
   const discord = new RecordingStrategy();
   const notifier = new TicketNotifierService(
@@ -93,11 +103,24 @@ function setup(readerResult: Extraction | Error = extraction) {
     fakeUsers([alice]),
   );
   const { reader, reads } = fakeReceiptReader(readerResult);
+  const companies = {
+    hasPennylaneToken: async () => isPennylaneConnected,
+  } as unknown as CompanyRepository;
+  /** the links given, with their company and expiry */
+  const connectionLinks: { companyId: string; expiresAt: Date }[] = [];
+  const createConnectionLinkService = {
+    create: async (companyId: string, expiresAt: Date) => {
+      connectionLinks.push({ companyId, expiresAt });
+      return `https://heyjustin.test/connect#code-${connectionLinks.length}`;
+    },
+  } as unknown as CreateConnectionLinkService;
   const service = new ReceiveTicketService(
     repository,
     reader,
     notifier,
     new TicketReactionService(repository, notifier),
+    companies,
+    withConnectionLinks ? createConnectionLinkService : undefined,
   );
 
   /** The stored status of the ticket each time a message is sent. */
@@ -109,8 +132,18 @@ function setup(readerResult: Extraction | Error = extraction) {
     return send(message);
   };
 
-  return { service, repository, tickets, discord, reads, storedStatusAtSend };
+  return {
+    service,
+    repository,
+    tickets,
+    discord,
+    reads,
+    storedStatusAtSend,
+    connectionLinks,
+  };
 }
+
+const HOUR_MS = 60 * 60 * 1000;
 
 // --- Tests ---
 
@@ -265,6 +298,204 @@ describe('ReceiveTicketService', () => {
     const ticket = await service.receive(alice, document);
 
     expect(tickets.rows.get(ticket!.id)!.status).toBe('CANCELLED');
+  });
+
+  describe('before the company connects Pennylane', () => {
+    const notConnected = { isPennylaneConnected: false };
+
+    it('saves AWAITING_CONNECTION, then sends a preview with the link, valid 23 hours', async () => {
+      const { service, tickets, discord, storedStatusAtSend, connectionLinks } =
+        setup(extraction, notConnected);
+
+      const ticket = await service.receive(alice, document);
+
+      expect(tickets.stored(ticket!.id)!.state).toEqual({
+        status: 'AWAITING_CONNECTION',
+        invoiceDetails: new InvoiceDetails(extraction),
+      });
+      expect(storedStatusAtSend).toEqual(['AWAITING_CONNECTION']);
+      expect(connectionLinks).toEqual([
+        {
+          companyId: 'c1',
+          expiresAt: new Date(ticket!.createdAt.getTime() + 23 * HOUR_MS),
+        },
+      ]);
+      // what was read and the link, no buttons: nothing to validate yet
+      expect(discord.sent).toHaveLength(1);
+      expect(discord.sent[0]).toMatchObject({
+        recipientId: 'discord-alice',
+        replyToMessageId: 'm1',
+      });
+      expect(discord.sent[0].buttons).toBeUndefined();
+      expect(discord.sent[0].text).toContain('Supplier: Acme\n');
+      expect(discord.sent[0].text).toContain(
+        'https://heyjustin.test/connect#code-1',
+      );
+      expect(discord.reactions).toEqual([]);
+    });
+
+    it('ignores another receipt while one waits, sending nothing', async () => {
+      const { service, tickets, discord, reads, connectionLinks } = setup(
+        extraction,
+        notConnected,
+      );
+      await service.receive(alice, document);
+      const second = incomingDocument();
+
+      const ticket = await service.receive(alice, {
+        ...second.document,
+        source: new SourceMessage('DISCORD', 'm2'),
+      });
+
+      expect(ticket).toBeNull();
+      expect(second.downloads()).toBe(0);
+      expect(reads).toHaveLength(1);
+      expect(tickets.rows.size).toBe(1);
+      // the preview of the first one only
+      expect(discord.sent).toHaveLength(1);
+      expect(connectionLinks).toHaveLength(1);
+    });
+
+    it('ignores another receipt while the first one is still being read', async () => {
+      const { service, repository, tickets, discord, reads } = setup(
+        extraction,
+        notConnected,
+      );
+      // received a moment ago, its reading not over
+      const beingRead = Ticket.create({
+        id: 't-read',
+        companyId: alice.companyId,
+        userId: alice.id,
+        source: new SourceMessage('DISCORD', 'm0'),
+        beforeConnection: true,
+      });
+      await repository.add(
+        beingRead,
+        await incomingDocument().document.downloadFile(),
+      );
+
+      const ticket = await service.receive(alice, document);
+
+      expect(ticket).toBeNull();
+      expect(reads).toEqual([]);
+      expect(tickets.rows.size).toBe(1);
+      expect(discord.sent).toEqual([]);
+    });
+
+    it('keeps one receipt of several sent at the same time, sending nothing for the others', async () => {
+      const { service, tickets, discord, reads } = setup(
+        extraction,
+        notConnected,
+      );
+      const others = [incomingDocument(), incomingDocument()];
+
+      const received = await Promise.all([
+        service.receive(alice, document),
+        ...others.map((other, index) =>
+          service.receive(alice, {
+            ...other.document,
+            source: new SourceMessage('DISCORD', `m${index + 2}`),
+          }),
+        ),
+      ]);
+
+      // all past the first check: the database keeps one
+      expect(others.map((other) => other.downloads())).toEqual([1, 1]);
+      expect(received.filter((ticket) => ticket !== null)).toHaveLength(1);
+      expect(tickets.rows.size).toBe(1);
+      expect(reads).toHaveLength(1);
+      expect(discord.sent).toHaveLength(1);
+    });
+
+    it('replaces the waiting receipt once its link expired', async () => {
+      const { service, tickets, discord } = setup(extraction, notConnected);
+      const first = await service.receive(alice, document);
+      // sent 24 hours ago
+      tickets.rows.get(first!.id)!.createdAt = new Date(
+        Date.now() - 24 * HOUR_MS,
+      );
+
+      const second = await service.receive(alice, {
+        ...incomingDocument().document,
+        source: new SourceMessage('DISCORD', 'm2'),
+      });
+
+      expect(tickets.stored(first!.id)!.state).toMatchObject({
+        status: 'FAILED',
+        errorCode: 'TICKET_CONNECTION_EXPIRED',
+      });
+      expect(discord.reactions).toEqual([
+        { recipientId: 'discord-alice', messageId: 'm1', emoji: '❌' },
+      ]);
+      expect(tickets.stored(second!.id)!.status).toBe('AWAITING_CONNECTION');
+    });
+
+    it('fails a receipt whose preview cannot be sent', async () => {
+      const { service, tickets, discord } = setup(extraction, notConnected);
+      const send = discord.send.bind(discord);
+      discord.send = async (message) => {
+        // the preview fails, the failure reply goes through
+        if (message.text.includes('connect')) throw discordDown();
+        return send(message);
+      };
+
+      const ticket = await service.receive(alice, document);
+
+      expect(tickets.stored(ticket!.id)!.state).toMatchObject({
+        status: 'FAILED',
+        errorCode: 'TICKET_RECAP_NOT_SENT',
+      });
+    });
+
+    it('fails it unread without a page to connect from (self-hosted)', async () => {
+      const { service, tickets, discord, reads } = setup(extraction, {
+        ...notConnected,
+        withConnectionLinks: false,
+      });
+
+      const ticket = await service.receive(alice, document);
+
+      expect(reads).toEqual([]);
+      expect(tickets.stored(ticket!.id)!.state).toEqual({
+        status: 'FAILED',
+        errorCode: 'PENNYLANE_NOT_CONNECTED',
+        invoiceDetails: null,
+      });
+      expect(discord.sent[0].text).toContain('Pennylane is not connected');
+      expect(discord.reactions.map((r) => r.emoji)).toEqual(['❌']);
+    });
+  });
+
+  describe('once the company connected Pennylane', () => {
+    it('reads the waiting receipt again, then asks for its validation', async () => {
+      const { service, tickets, discord, reads } = setup(extraction, {
+        isPennylaneConnected: false,
+      });
+      const ticket = await service.receive(alice, document);
+
+      await service.readAgainAfterConnection('c1');
+
+      expect(reads).toHaveLength(2);
+      expect(tickets.stored(ticket!.id)!.status).toBe('AWAITING_VALIDATION');
+      // the preview, then the recap with its buttons
+      expect(discord.sent).toHaveLength(2);
+      expect(discord.sent[1].buttons?.map((b) => b.id)).toEqual([
+        `ticket:validate:${ticket!.id}`,
+        `ticket:cancel:${ticket!.id}`,
+      ]);
+    });
+
+    it('reads it again once only', async () => {
+      const { service, reads } = setup(extraction, {
+        isPennylaneConnected: false,
+      });
+      await service.receive(alice, document);
+
+      await service.readAgainAfterConnection('c1');
+      await service.readAgainAfterConnection('c1');
+
+      expect(reads).toHaveLength(2);
+    });
   });
 
   describe('the processing indicator', () => {

@@ -566,7 +566,7 @@ describe('Pennylane', () => {
 
   describe('account', () => {
     it('reads the company of the token and the missing scopes', async () => {
-      const { client } = fakePennylane(
+      const { client, sent } = fakePennylane(
         json(200, {
           user: null,
           company: { id: 7, name: 'Acme SAS' },
@@ -575,10 +575,14 @@ describe('Pennylane', () => {
       );
 
       const account = await new PennylaneAccountService(client).whoAmI(
-        COMPANY_ID,
+        'a-token-not-stored',
       );
 
       expect(account).toMatchObject({ companyId: 7, companyName: 'Acme SAS' });
+      // the token given, not a stored one
+      expect(sent[0].headers.get('authorization')).toBe(
+        'Bearer a-token-not-stored',
+      );
       expect(PennylaneAccountService.missingScopes(account)).toEqual([
         'supplier_invoices:all',
       ]);
@@ -600,7 +604,7 @@ describe('Pennylane', () => {
       );
 
       const account = await new PennylaneAccountService(client).whoAmI(
-        COMPANY_ID,
+        'a-token-not-stored',
       );
 
       expect(account.scopes).toBeNull();

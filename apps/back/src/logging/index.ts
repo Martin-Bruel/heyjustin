@@ -16,6 +16,7 @@ export {
   type JobFlow,
   type LogContext,
   type ClickFlow,
+  type HttpFlow,
   type MessageFlow,
 } from './log-context.js';
 export {

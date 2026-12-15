@@ -37,6 +37,23 @@ export class CompanyRepository {
   }
 
   /**
+   * The company connected Pennylane: its token (checked first by the
+   * caller), and its name as Pennylane has it (decision 034).
+   */
+  async saveConnection(
+    companyId: string,
+    connection: { pennylaneToken: string; name: string },
+  ): Promise<void> {
+    await this.prismaService.company.update({
+      where: { id: companyId },
+      data: {
+        pennylaneApiToken: this.secretCipher.encrypt(connection.pennylaneToken),
+        name: connection.name,
+      },
+    });
+  }
+
+  /**
    * Creates the company with this id, or updates its token. An upsert on the
    * id: two instances starting together cannot create it twice. The name is
    * only set on creation, so a rename in the database is kept.

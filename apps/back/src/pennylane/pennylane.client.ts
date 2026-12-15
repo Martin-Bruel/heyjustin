@@ -137,7 +137,11 @@ export class PennylaneClient {
     return token;
   }
 
-  private async requestWithToken<T>(
+  /**
+   * A call with a token at hand, not the stored one of a company: to check
+   * a token before it is stored (decision 017).
+   */
+  async requestWithToken<T>(
     token: string,
     request: PennylaneRequest,
   ): Promise<T> {

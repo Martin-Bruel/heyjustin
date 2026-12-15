@@ -11,6 +11,8 @@ const REACTION_BY_STATUS = {
   // until the import, the conversation shows the progress: the processing
   // indicator while the AI reads, then the recap (decision 014)
   RECEIVED: null,
+  // the preview, with the connection link
+  AWAITING_CONNECTION: null,
   AWAITING_VALIDATION: null,
   IMPORTING: null,
   // in Pennylane: the bank matching is never shown by a reaction, it comes

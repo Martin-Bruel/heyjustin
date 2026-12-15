@@ -1,7 +1,9 @@
 import { Global, Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { type AppConfig, appConfig } from '../config/index.js';
 import { ClsModule } from 'nestjs-cls';
 import { AppLogger } from './app-logger.js';
+import { HttpLogContextInterceptor } from './http-log-context.interceptor.js';
 
 /**
  * Logging: stdout logger (readable or JSON), per-flow log context
@@ -12,9 +14,11 @@ import { AppLogger } from './app-logger.js';
  */
 @Global()
 @Module({
-  // no middleware/interceptor mounted: contexts are opened with runInLogContext() at entry points
+  // contexts are opened at entry points: by HttpLogContextInterceptor for
+  // HTTP requests, with runInLogContext() for the others (messages, jobs)
   imports: [ClsModule.forRoot({ global: true })],
   providers: [
+    { provide: APP_INTERCEPTOR, useClass: HttpLogContextInterceptor },
     {
       provide: AppLogger,
       // JSON for Loki in production, Nest's readable format elsewhere

@@ -14,8 +14,10 @@ export const FAILURE_CODES = [
   ...PENNYLANE_ERROR_CODES,
   /** an unknown error while reading: an incident */
   'TICKET_READING_UNEXPECTED',
-  /** the recap could not be sent: the ticket could never be answered */
+  /** the recap (or the preview) could not be sent: the ticket could never be answered */
   'TICKET_RECAP_NOT_SENT',
+  /** Pennylane not connected before the link expired: another receipt replaced it (decision 034) */
+  'TICKET_CONNECTION_EXPIRED',
   /** an unknown error while importing: an incident */
   'TICKET_IMPORT_UNEXPECTED',
 ] as const;
@@ -37,8 +39,18 @@ export type ManualMatchingCode =
  * Check `status` first and TypeScript narrows to the matching variant.
  */
 export type TicketState =
-  /** File downloaded, reading in progress. */
-  | { status: 'RECEIVED' }
+  /**
+   * File downloaded, reading in progress. `beforeConnection`: received
+   * before its company connected Pennylane, its first reading: its user's
+   * one receipt waiting for the connection (decision 034).
+   */
+  | { status: 'RECEIVED'; beforeConnection: boolean }
+  /**
+   * Read before the company connected Pennylane (without its suppliers): a
+   * preview sent with the connection link. Read again once connected
+   * (decision 034).
+   */
+  | { status: 'AWAITING_CONNECTION'; invoiceDetails: InvoiceDetails }
   /** Data extracted, recap sent to the user for validation. */
   | { status: 'AWAITING_VALIDATION'; invoiceDetails: InvoiceDetails }
   /** Validated by the user, Pennylane import in progress. */

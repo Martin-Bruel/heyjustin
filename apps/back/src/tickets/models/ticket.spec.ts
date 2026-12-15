@@ -68,6 +68,79 @@ describe('Ticket lifecycle', () => {
     });
   });
 
+  describe('before the company connects Pennylane (decision 034)', () => {
+    it('waits for the connection with what was read, then is read again', () => {
+      const ticket = newTicket();
+      ticket.awaitConnection(invoiceDetails);
+      expect(ticket.state).toEqual({
+        status: 'AWAITING_CONNECTION',
+        invoiceDetails,
+      });
+
+      ticket.restartReading();
+      expect(ticket.state).toEqual({
+        status: 'RECEIVED',
+        beforeConnection: false,
+      });
+    });
+
+    it("holds its user's waiting place from its reception until read again", () => {
+      const ticket = Ticket.create({
+        id: 't1',
+        companyId: 'c1',
+        userId: 'u1',
+        source: new SourceMessage('WHATSAPP', 'wamid.1'),
+        beforeConnection: true,
+      });
+      // being read
+      expect(ticket.isWaitingForConnection).toBe(true);
+
+      ticket.awaitConnection(invoiceDetails);
+      expect(ticket.isWaitingForConnection).toBe(true);
+
+      ticket.restartReading();
+      expect(ticket.isWaitingForConnection).toBe(false);
+    });
+
+    it('frees the place when it fails, and never holds one once connected', () => {
+      const waiting = Ticket.create({
+        id: 't1',
+        companyId: 'c1',
+        userId: 'u1',
+        source: new SourceMessage('WHATSAPP', 'wamid.1'),
+        beforeConnection: true,
+      });
+      waiting.fail('RECEIPT_UNREADABLE');
+      expect(waiting.isWaitingForConnection).toBe(false);
+
+      expect(newTicket().isWaitingForConnection).toBe(false);
+    });
+
+    it('waits 23 hours at most, within the WhatsApp window', () => {
+      const ticket = newTicket();
+      expect(ticket.connectionExpiresAt.getTime()).toBe(
+        ticket.createdAt.getTime() + 23 * 60 * 60 * 1000,
+      );
+    });
+
+    it('can fail while waiting, keeping what was read', () => {
+      const ticket = newTicket();
+      ticket.awaitConnection(invoiceDetails);
+      ticket.fail('TICKET_CONNECTION_EXPIRED');
+      expect(ticket.state).toEqual({
+        status: 'FAILED',
+        errorCode: 'TICKET_CONNECTION_EXPIRED',
+        invoiceDetails,
+      });
+    });
+
+    it('is never validated before it is read again', () => {
+      const ticket = newTicket();
+      ticket.awaitConnection(invoiceDetails);
+      expect(() => ticket.startImport()).toThrow(InvalidTicketTransitionError);
+    });
+  });
+
   it('tells when it awaits its bank transaction', () => {
     const ticket = newTicket();
     ticket.recordInvoiceDetails(invoiceDetails);

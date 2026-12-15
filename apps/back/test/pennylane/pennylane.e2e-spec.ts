@@ -156,7 +156,7 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
     });
 
   it('the token has the scopes the import needs', async () => {
-    const me = await accountService.whoAmI(companyId);
+    const me = await accountService.whoAmI(token);
     console.info(
       `sandbox company: ${me.companyName}, scopes: ${me.scopes?.join(', ') ?? '(not listed)'}`,
     );

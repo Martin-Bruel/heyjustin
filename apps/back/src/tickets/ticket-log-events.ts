@@ -5,6 +5,7 @@
 export const TICKET_LOG_EVENTS = {
   /** a message without file: `reason` not_a_receipt, or pennylane_not_connected (a summary asked before the connection) */
   messageIgnored: 'ticket.message.ignored',
+  /** a message not processed: `reason` several_files, unsupported_file (the user told why), awaiting_connection (another receipt waits for Pennylane: nothing sent) */
   messageRejected: 'ticket.message.rejected',
   duplicateDelivery: 'ticket.duplicate_delivery',
   created: 'ticket.created',
@@ -17,8 +18,10 @@ export const TICKET_LOG_EVENTS = {
   /** the FAILED reply could not be sent; the reaction still shows it */
   failureNotReported: 'ticket.failure.not_reported',
   validationRequested: 'ticket.validation.requested',
-  /** the recap could not be sent: the ticket is FAILED (it could never be answered) */
+  /** the recap (or the preview) could not be sent: the ticket is FAILED (it could never be answered) */
   recapNotSent: 'ticket.recap.not_sent',
+  /** reading again the receipt waiting for the connection failed: an incident (`error`) */
+  readAgainFailed: 'ticket.read_again.failed',
   /** a reply to a rejected message (several files, unsupported type) could not be sent */
   replyNotSent: 'ticket.reply.not_sent',
   /** the summary asked by the user was sent (`ticketCount`: tickets told) */

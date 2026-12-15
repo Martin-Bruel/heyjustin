@@ -1,6 +1,7 @@
 import { Logger } from '../../logging/index.js';
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../prisma/index.js';
+import { Prisma, PrismaService } from '../../prisma/index.js';
+import { AnotherReceiptWaitingError } from '../errors/another-receipt-waiting.error.js';
 import type { SourceMessage } from '../models/source-message.js';
 import type { PendingMatchTicket, Ticket } from '../models/ticket.js';
 import { TicketFile } from '../models/ticket-file.js';
@@ -31,6 +32,20 @@ export class TicketRepository {
       where: { companyId, status: 'PENDING_MATCH' },
     });
     return rows.map(toTicket).filter((ticket) => ticket.isPendingMatch());
+  }
+
+  /**
+   * The company's ticket waiting for the connection to Pennylane: being
+   * read, or read, before it (decision 034); `null` if none. One at most:
+   * one per user (a unique column), and a trial company has one user.
+   */
+  async findAwaitingTicketByCompanyId(
+    companyId: string,
+  ): Promise<Ticket | null> {
+    const row = await this.prismaService.ticket.findFirst({
+      where: { companyId, connectionWaitUserId: { not: null } },
+    });
+    return row ? toTicket(row) : null;
   }
 
   /** The companies with tickets awaiting their bank transaction. */
@@ -66,20 +81,36 @@ export class TicketRepository {
   }
 
   /** Stores a new ticket together with its file, atomically. */
+  /**
+   * Throws an AnotherReceiptWaitingError when the ticket waits for the
+   * connection and its user already has one waiting.
+   */
   async add(ticket: Ticket, file: TicketFile): Promise<void> {
-    // nested create: ticket and file are inserted in a single transaction
-    await this.prismaService.ticket.create({
-      data: {
-        ...toTicketRow(ticket),
-        file: {
-          create: {
-            mimeType: file.mimeType,
-            filename: file.filename,
-            data: new Uint8Array(file.data),
+    try {
+      // nested create: ticket and file are inserted in a single transaction
+      await this.prismaService.ticket.create({
+        data: {
+          ...toTicketRow(ticket),
+          file: {
+            create: {
+              mimeType: file.mimeType,
+              filename: file.filename,
+              data: new Uint8Array(file.data),
+            },
           },
         },
-      },
-    });
+      });
+    } catch (error) {
+      // the unique place of the user (connectionWaitUserId) is taken; or the
+      // same message delivered twice at once (the other unique column),
+      // ignored all the same
+      const isAnotherWaiting =
+        ticket.isWaitingForConnection &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002';
+      if (isAnotherWaiting) throw new AnotherReceiptWaitingError(ticket.userId);
+      throw error;
+    }
   }
 
   /** Updates an existing ticket; logs its status change, if any. */

@@ -34,10 +34,20 @@ export interface JobFlow {
 }
 
 /**
- * How a flow starts: one member per kind of entry point, with the fields it
- * must provide. Next one: an HTTP request.
+ * An HTTP request (our API, a webhook), opened for every request by
+ * HttpLogContextInterceptor. A webhook's messages then open flows of their own.
  */
-export type FlowContext = MessageFlow | ClickFlow | JobFlow;
+export interface HttpFlow {
+  readonly type: 'http';
+  /** `GET /tickets/:id`: the method and the route's pattern, never ids */
+  readonly route: string;
+}
+
+/**
+ * How a flow starts: one member per kind of entry point, with the fields it
+ * must provide.
+ */
+export type FlowContext = MessageFlow | ClickFlow | JobFlow | HttpFlow;
 
 /**
  * Added by services once the information is known. Shared by every flow: a
@@ -64,10 +74,7 @@ const LOG_CONTEXT_KEY = 'log';
  * but the decorator requires an initialized Nest app (`app.init()`), which
  * breaks classes built with `new` in unit tests.
  */
-export function runInLogContext<T>(
-  fields: FlowContext,
-  fn: () => Promise<T>,
-): Promise<T> {
+export function runInLogContext<T>(fields: FlowContext, fn: () => T): T {
   const cls = ClsServiceManager.getClsService();
   return cls.run(() => {
     cls.set(LOG_CONTEXT_KEY, { ...fields });

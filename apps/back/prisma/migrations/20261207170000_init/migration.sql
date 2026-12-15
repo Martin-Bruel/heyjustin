@@ -11,7 +11,7 @@ CREATE TYPE "Language" AS ENUM ('en', 'fr');
 CREATE TYPE "Channel" AS ENUM ('WHATSAPP', 'DISCORD');
 
 -- CreateEnum
-CREATE TYPE "TicketStatus" AS ENUM ('RECEIVED', 'AWAITING_VALIDATION', 'IMPORTING', 'PENDING_MATCH', 'MATCHED', 'MANUAL', 'FAILED', 'CANCELLED', 'DUPLICATE');
+CREATE TYPE "TicketStatus" AS ENUM ('RECEIVED', 'AWAITING_CONNECTION', 'AWAITING_VALIDATION', 'IMPORTING', 'PENDING_MATCH', 'MATCHED', 'MANUAL', 'FAILED', 'CANCELLED', 'DUPLICATE');
 
 -- CreateEnum
 CREATE TYPE "Reaction" AS ENUM ('IMPORTED', 'FAILED', 'DUPLICATE', 'CANCELLED');
@@ -46,6 +46,7 @@ CREATE TABLE "Ticket" (
     "companyId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
     "status" "TicketStatus" NOT NULL DEFAULT 'RECEIVED',
+    "connectionWaitUserId" TEXT,
     "channel" "Channel" NOT NULL DEFAULT 'WHATSAPP',
     "sourceMessageId" TEXT NOT NULL,
     "caption" TEXT,
@@ -81,8 +82,23 @@ CREATE TABLE "TicketFile" (
     CONSTRAINT "TicketFile_pkey" PRIMARY KEY ("ticketId")
 );
 
+-- CreateTable
+CREATE TABLE "ConnectionLink" (
+    "id" TEXT NOT NULL,
+    "companyId" TEXT NOT NULL,
+    "codeHash" TEXT NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "usedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ConnectionLink_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "User_channel_externalId_key" ON "User"("channel", "externalId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Ticket_connectionWaitUserId_key" ON "Ticket"("connectionWaitUserId");
 
 -- CreateIndex
 CREATE INDEX "Ticket_companyId_status_idx" ON "Ticket"("companyId", "status");
@@ -92,6 +108,9 @@ CREATE INDEX "Ticket_userId_statusChangedAt_idx" ON "Ticket"("userId", "statusCh
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Ticket_channel_sourceMessageId_key" ON "Ticket"("channel", "sourceMessageId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ConnectionLink_codeHash_key" ON "ConnectionLink"("codeHash");
 
 -- AddForeignKey
 ALTER TABLE "User" ADD CONSTRAINT "User_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -104,4 +123,7 @@ ALTER TABLE "Ticket" ADD CONSTRAINT "Ticket_userId_fkey" FOREIGN KEY ("userId") 
 
 -- AddForeignKey
 ALTER TABLE "TicketFile" ADD CONSTRAINT "TicketFile_ticketId_fkey" FOREIGN KEY ("ticketId") REFERENCES "Ticket"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ConnectionLink" ADD CONSTRAINT "ConnectionLink_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 

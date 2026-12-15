@@ -9,19 +9,23 @@ import type { TicketStateOf, TicketStatus } from './ticket-state.js';
  * TypeScript points at what it must now handle.
  *
  *   RECEIVED ──recordInvoiceDetails──▶ AWAITING_VALIDATION ──startImport──▶ IMPORTING ──recordPennylaneImport──▶ PENDING_MATCH
- *     │                                   │                                   │                                   │
- *     ├──markAsDuplicate──▶ DUPLICATE      ├──cancel──▶ CANCELLED              │                                   ├──matchTransaction──▶ MATCHED
- *     └──fail──▶ FAILED ◀──────────────────┴──────────────────────────────────┘ (fail)                            └──requireManualMatching──▶ MANUAL
+ *     │  ▲                                │                                   │                                   │
+ *     │  └─restartReading─┐               ├──cancel──▶ CANCELLED              │                                   ├──matchTransaction──▶ MATCHED
+ *     ├──awaitConnection──▶ AWAITING_CONNECTION                               │                                   └──requireManualMatching──▶ MANUAL
+ *     ├──markAsDuplicate──▶ DUPLICATE      │                                   │
+ *     └──fail──▶ FAILED ◀─────────────────┴───────────────────────────────────┘ (fail, also from AWAITING_CONNECTION)
  */
 export const TICKET_TRANSITIONS = {
   recordInvoiceDetails: ['RECEIVED'],
+  awaitConnection: ['RECEIVED'],
+  restartReading: ['AWAITING_CONNECTION'],
   markAsDuplicate: ['RECEIVED'],
   startImport: ['AWAITING_VALIDATION'],
   recordPennylaneImport: ['IMPORTING'],
   cancel: ['AWAITING_VALIDATION'],
   matchTransaction: ['PENDING_MATCH'],
   requireManualMatching: ['PENDING_MATCH'],
-  fail: ['RECEIVED', 'AWAITING_VALIDATION', 'IMPORTING'],
+  fail: ['RECEIVED', 'AWAITING_CONNECTION', 'AWAITING_VALIDATION', 'IMPORTING'],
 } as const satisfies Record<string, readonly TicketStatus[]>;
 
 export type TicketTransition = keyof typeof TICKET_TRANSITIONS;

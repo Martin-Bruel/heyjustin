@@ -6,6 +6,7 @@ import { Prisma, type Ticket as TicketRow } from '../../src/prisma/index.js';
 import type { SourceMessage } from '../../src/tickets/models/source-message.js';
 import type { Ticket } from '../../src/tickets/models/ticket.js';
 import type { TicketFile } from '../../src/tickets/models/ticket-file.js';
+import { AnotherReceiptWaitingError } from '../../src/tickets/errors/another-receipt-waiting.error.js';
 import {
   toTicket,
   toTicketRow,
@@ -53,7 +54,15 @@ export function inMemoryTickets() {
       return row ? toTicket(row) : null;
     },
     add: async (ticket: Ticket, file: TicketFile) => {
-      rows.set(ticket.id, rowOf(ticket));
+      const row = rowOf(ticket);
+      // the unique column of the database: one waiting receipt per user
+      const isPlaceTaken =
+        row.connectionWaitUserId !== null &&
+        [...rows.values()].some(
+          (r) => r.connectionWaitUserId === row.connectionWaitUserId,
+        );
+      if (isPlaceTaken) throw new AnotherReceiptWaitingError(ticket.userId);
+      rows.set(ticket.id, row);
       files.set(ticket.id, file);
     },
     save: async (ticket: Ticket) => {
@@ -80,6 +89,12 @@ export function inMemoryTickets() {
         )
         .map(toTicket)
         .filter((ticket) => ticket.isPendingMatch()),
+    findAwaitingTicketByCompanyId: async (companyId: string) => {
+      const row = [...rows.values()].find(
+        (r) => r.companyId === companyId && r.connectionWaitUserId !== null,
+      );
+      return row ? toTicket(row) : null;
+    },
     findCompaniesWithPendingMatch: async () => [
       ...new Set(
         [...rows.values()]

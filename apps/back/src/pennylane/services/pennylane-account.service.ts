@@ -11,16 +11,20 @@ export const REQUIRED_SCOPES = [
   'transactions:readonly',
 ] as const;
 
-/** What a token gives access to, to check it before storing it. */
+/**
+ * What a token gives access to, to check it before storing it. Unlike the
+ * other services, it takes the token, not a company: it is not stored yet.
+ */
 @Injectable()
 export class PennylaneAccountService {
   constructor(private readonly pennylaneClient: PennylaneClient) {}
 
-  async whoAmI(companyId: string): Promise<PennylaneAccountInfo> {
-    const me = await this.pennylaneClient.request<PennylaneMeBody>(companyId, {
-      method: 'GET',
-      path: '/me',
-    });
+  /** An invalid token: a PennylaneUnauthorizedError. */
+  async whoAmI(token: string): Promise<PennylaneAccountInfo> {
+    const me = await this.pennylaneClient.requestWithToken<PennylaneMeBody>(
+      token,
+      { method: 'GET', path: '/me' },
+    );
     return {
       companyId: me.company.id,
       companyName: me.company.name,

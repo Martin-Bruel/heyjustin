@@ -44,6 +44,7 @@ export const FAILURE_CODE_TEXTS: Localized<Record<FailureCode, string>> = {
     // ours
     TICKET_READING_UNEXPECTED: 'Could not read the receipt',
     TICKET_RECAP_NOT_SENT: 'Could not send the recap',
+    TICKET_CONNECTION_EXPIRED: 'Pennylane was not connected in time',
     TICKET_IMPORT_UNEXPECTED: 'Could not import into Pennylane',
   },
   fr: {
@@ -90,6 +91,7 @@ export const FAILURE_CODE_TEXTS: Localized<Record<FailureCode, string>> = {
     // ours
     TICKET_READING_UNEXPECTED: 'impossible de lire le justificatif',
     TICKET_RECAP_NOT_SENT: "impossible d'envoyer le récapitulatif",
+    TICKET_CONNECTION_EXPIRED: "Pennylane n'a pas été connecté à temps",
     TICKET_IMPORT_UNEXPECTED: "impossible d'importer dans Pennylane",
   },
 };

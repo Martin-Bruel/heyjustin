@@ -11,6 +11,7 @@ function setup(defaultCompanyPennylaneToken: string | null) {
   const repository = {
     findPennylaneToken: () => Promise.resolve(null),
     hasPennylaneToken: () => Promise.resolve(false),
+    saveConnection: () => Promise.resolve(),
     upsertWithPennylaneToken: (company: unknown) => {
       upserts.push(company);
       return Promise.resolve();

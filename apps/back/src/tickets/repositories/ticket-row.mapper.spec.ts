@@ -55,7 +55,32 @@ describe('ticket row mapper', () => {
     expect(row.pennylaneInvoiceId).toBeNull();
     // SQL NULL in the JSON column, not the JSON value null
     expect(toTicketRow(ticket).vatLines).toBe(Prisma.DbNull);
-    expect(toTicket(row).state).toEqual({ status: 'RECEIVED' });
+    expect(toTicket(row).state).toEqual({
+      status: 'RECEIVED',
+      beforeConnection: false,
+    });
+    expect(row.connectionWaitUserId).toBeNull();
+  });
+
+  it("stores the user's waiting place while read before the connection", () => {
+    const ticket = Ticket.create({
+      id: 't1',
+      companyId: 'c1',
+      userId: 'u1',
+      source: new SourceMessage('WHATSAPP', 'wamid.1'),
+      beforeConnection: true,
+    });
+    expect(asRow(ticket).connectionWaitUserId).toBe('u1');
+    expect(toTicket(asRow(ticket)).state).toEqual({
+      status: 'RECEIVED',
+      beforeConnection: true,
+    });
+
+    ticket.awaitConnection(invoiceDetails);
+    expect(asRow(ticket).connectionWaitUserId).toBe('u1');
+
+    ticket.restartReading();
+    expect(asRow(ticket).connectionWaitUserId).toBeNull();
   });
 
   it('round-trips a MATCHED ticket with all its data', () => {
@@ -71,6 +96,12 @@ describe('ticket row mapper', () => {
     expect(restored.state).toEqual(ticket.state);
     expect(restored.displayedReaction).toBe('IMPORTED');
     expect(restored.caption).toBe('lunch');
+  });
+
+  it('round-trips an AWAITING_CONNECTION ticket with what was read', () => {
+    const ticket = newTicket();
+    ticket.awaitConnection(invoiceDetails);
+    expect(toTicket(asRow(ticket)).state).toEqual(ticket.state);
   });
 
   it('round-trips an IMPORTING ticket', () => {

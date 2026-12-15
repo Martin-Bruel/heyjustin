@@ -14,8 +14,9 @@ model Company {
   pennylaneApiToken String?
   createdAt         DateTime @default(now())
 
-  users   User[]
-  tickets Ticket[]
+  users           User[]
+  tickets         Ticket[]
+  connectionLinks ConnectionLink[]
 }
 
 model User {
@@ -48,6 +49,7 @@ enum Channel {
 
 enum TicketStatus {
   RECEIVED // photo downloaded, extraction in progress
+  AWAITING_CONNECTION // read before the company connected Pennylane: preview sent with the connection link (decision 034)
   AWAITING_VALIDATION // recap sent
   IMPORTING // validated, Pennylane import in progress
   PENDING_MATCH // imported, transaction not there yet
@@ -70,6 +72,10 @@ model Ticket {
   companyId String
   userId    String
   status    TicketStatus @default(RECEIVED)
+  // the user, while this is their one receipt waiting for the connection to
+  // Pennylane (being read or read before it, decision 034); null otherwise.
+  // Unique: one per user, even for receipts sent at the same time
+  connectionWaitUserId String? @unique
 
   // Messaging channel
   channel           Channel   @default(WHATSAPP)
@@ -91,9 +97,9 @@ model Ticket {
   currency                   String    @default("EUR")
 
   // Pennylane
-  pennylaneSupplierId    BigInt? // the invoice's supplier in Pennylane, once imported
-  pennylaneInvoiceId     BigInt?
-  importedAt             DateTime? // when the invoice was imported: MANUAL 10 days later without a match
+  pennylaneSupplierId BigInt? // the invoice's supplier in Pennylane, once imported
+  pennylaneInvoiceId  BigInt?
+  importedAt          DateTime? // when the invoice was imported: MANUAL 10 days later without a match
 
   errorCode String? // FAILED: why (its text shown to the user, decision 025); MANUAL: why the bank match is left to the accountant
 
@@ -119,4 +125,17 @@ model TicketFile {
   data     Bytes
 
   ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+// A one-time link to the page where a company connects Pennylane, sent with
+// the preview of its receipt (decision 034)
+model ConnectionLink {
+  id        String    @id @default(uuid(7))
+  companyId String
+  codeHash  String    @unique // SHA-256 of the code, hex: the code itself is only in the link
+  expiresAt DateTime
+  usedAt    DateTime? // once the token is saved: the link is used once
+  createdAt DateTime  @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
 }

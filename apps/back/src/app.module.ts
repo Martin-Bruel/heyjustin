@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConditionalModule, ConfigModule } from '@nestjs/config';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CompaniesModule } from './companies/index.js';
 import { appConfig } from './config/index.js';
@@ -13,6 +14,9 @@ import { TicketsModule } from './tickets/index.js';
     // (ConfigModule.forFeature), appConfig is shared by everyone
     ConfigModule.forRoot({ isGlobal: true, load: [appConfig] }),
     LoggingModule,
+    // in-process events between modules (@OnEvent): a module announces, the
+    // one depending on it reacts, e.g. PENNYLANE_CONNECTED
+    EventEmitterModule.forRoot(),
     // runs the @Cron jobs (bank matching), in memory: one app instance
     ScheduleModule.forRoot(),
     // creates the default company at startup when PENNYLANE_API_TOKEN is set

@@ -36,6 +36,8 @@ export function toTicketRow(ticket: Ticket) {
     caption: ticket.caption,
     createdAt: ticket.createdAt,
     status: state.status,
+    // the user's one place waiting for the connection (unique column)
+    connectionWaitUserId: ticket.isWaitingForConnection ? ticket.userId : null,
     displayedReaction: ticket.displayedReaction,
 
     supplierName: invoiceDetails?.supplier.name ?? null,
@@ -99,8 +101,15 @@ const importFieldsOf = (row: TicketRow) => ({
 });
 
 const STATE_BUILDERS: StateBuilders = {
-  RECEIVED: () => ({ status: 'RECEIVED' }),
+  RECEIVED: (row) => ({
+    status: 'RECEIVED',
+    beforeConnection: row.connectionWaitUserId !== null,
+  }),
   DUPLICATE: () => ({ status: 'DUPLICATE' }),
+  AWAITING_CONNECTION: (row) => ({
+    status: 'AWAITING_CONNECTION',
+    ...invoiceDetailsFieldsOf(row),
+  }),
   AWAITING_VALIDATION: (row) => ({
     status: 'AWAITING_VALIDATION',
     ...invoiceDetailsFieldsOf(row),

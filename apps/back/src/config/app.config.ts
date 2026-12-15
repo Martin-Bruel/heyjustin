@@ -12,12 +12,15 @@ export const appConfig = validatedConfig(
       .default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
     HEYJUSTIN_EDITION: z.enum(EDITIONS).default(DEFAULT_EDITION),
+    WEB_URL: z.url().optional(),
   }),
   (env) => ({
     edition: env.HEYJUSTIN_EDITION,
     nodeEnv: env.NODE_ENV,
     isProduction: env.NODE_ENV === 'production',
     port: env.PORT,
+    /** the website (apps/web), the only origin allowed to call the API from a browser (CORS); `null`: none */
+    webOrigin: env.WEB_URL ? new URL(env.WEB_URL).origin : null,
   }),
 );
 

@@ -1,24 +1,17 @@
-import {
-  type Language,
-  lines,
-  type Localized,
-  VALUE_FORMAT_BY_LANGUAGE,
-} from '../../i18n/index.js';
+import { type Language, lines, type Localized } from '../../i18n/index.js';
 import type { MessageButton } from '../../messaging/index.js';
 import type { InvoiceDetails } from '../models/invoice-details.js';
 import { ValidationButton } from '../models/validation-button.js';
+import {
+  type FormattedInvoiceDetails,
+  formatInvoiceDetails,
+  INVOICE_AMOUNTS_TEXT,
+} from './invoice-details-text.js';
 import { SUMMARY_COMMANDS } from './summary.message.js';
 
 /** What the recap shows, formatted in the user's language. */
-type Recap = {
-  supplier: string;
+type Recap = FormattedInvoiceDetails & {
   isNewSupplier: boolean;
-  date: string;
-  /** an invoice paid later only: the bank matching waits until then */
-  dueDate: string | null;
-  total: string;
-  /** one per VAT rate, the lowest rate first */
-  vatLines: { rate: string; vat: string }[];
   summaryCommand: string;
 };
 
@@ -27,10 +20,7 @@ const RECAP_TEXT: Localized<(recap: Recap) => string> = {
     lines(
       '🧾 New receipt',
       `Supplier: ${recap.supplier} (${recap.isNewSupplier ? 'new' : 'existing'} in Pennylane)`,
-      `Date: ${recap.date}`,
-      recap.dueDate && `Due: ${recap.dueDate}`,
-      `Total (incl. VAT): ${recap.total}`,
-      ...recap.vatLines.map((line) => `VAT (${line.rate}): ${line.vat}`),
+      ...INVOICE_AMOUNTS_TEXT.en(recap),
       '',
       'Something wrong? Cancel, then send the receipt again with a hint as its caption (e.g. "supplier: ASF").',
       `Send "${recap.summaryCommand}" anytime to see what became of your receipts.`,
@@ -39,10 +29,7 @@ const RECAP_TEXT: Localized<(recap: Recap) => string> = {
     lines(
       '🧾 Nouveau justificatif',
       `Fournisseur : ${recap.supplier} (${recap.isNewSupplier ? 'nouveau' : 'existant'} dans Pennylane)`,
-      `Date : ${recap.date}`,
-      recap.dueDate && `Échéance : ${recap.dueDate}`,
-      `Total TTC : ${recap.total}`,
-      ...recap.vatLines.map((line) => `TVA (${line.rate}) : ${line.vat}`),
+      ...INVOICE_AMOUNTS_TEXT.fr(recap),
       '',
       'Une erreur ? Annulez, puis renvoyez le justificatif avec une précision en légende (ex. : « fournisseur : ASF »).',
       `Envoyez « ${recap.summaryCommand} » à tout moment pour savoir ce que sont devenus vos justificatifs.`,
@@ -64,20 +51,9 @@ export function recapMessage(
   invoiceDetails: InvoiceDetails,
   language: Language,
 ): string {
-  const format = VALUE_FORMAT_BY_LANGUAGE[language];
-  const { supplier, issuedOn, dueOn, currency } = invoiceDetails;
   return RECAP_TEXT[language]({
-    supplier: supplier.name,
-    isNewSupplier: supplier.pennylaneId === null,
-    date: format.date(issuedOn),
-    dueDate: dueOn > issuedOn ? format.date(dueOn) : null,
-    total: format.money(invoiceDetails.totalCents, currency),
-    vatLines: invoiceDetails.vatLines
-      .toSorted((a, b) => a.rateBasisPoints - b.rateBasisPoints)
-      .map((line) => ({
-        rate: format.percent(line.rateBasisPoints),
-        vat: format.money(line.vatCents, currency),
-      })),
+    ...formatInvoiceDetails(invoiceDetails, language),
+    isNewSupplier: invoiceDetails.supplier.pennylaneId === null,
     summaryCommand: SUMMARY_COMMANDS[language],
   });
 }
