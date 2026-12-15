@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConditionalModule, ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CompaniesModule } from './companies/index.js';
 import { appConfig } from './config/index.js';
 import { LoggingModule } from './logging/index.js';
+import { OnboardingModule } from './onboarding/index.js';
 import { TicketsModule } from './tickets/index.js';
 
 @Module({
@@ -17,6 +18,13 @@ import { TicketsModule } from './tickets/index.js';
     // creates the default company at startup when PENNYLANE_API_TOKEN is set
     CompaniesModule,
     TicketsModule,
+    // saas only: an unknown WhatsApp number starts a trial (decision 033);
+    // self-hosted, unknown senders stay ignored. A predicate, not the
+    // variable's name (see MessagingModule)
+    ConditionalModule.registerWhen(
+      OnboardingModule,
+      (env) => env.HEYJUSTIN_EDITION === 'saas',
+    ),
   ],
 })
 export class AppModule {}

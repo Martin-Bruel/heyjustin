@@ -9,7 +9,7 @@ datasource db {
 
 model Company {
   id                String   @id @default(uuid(7))
-  name              String
+  name              String? // null for a trial company until it connects Pennylane (decision 033)
   // Pennylane company API token, encrypted (companies/token-cipher.ts); a token belongs to one company
   pennylaneApiToken String?
   createdAt         DateTime @default(now())

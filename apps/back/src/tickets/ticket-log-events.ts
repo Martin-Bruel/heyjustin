@@ -3,6 +3,7 @@
  * queries and dashboards filter on them, a rename breaks them silently.
  */
 export const TICKET_LOG_EVENTS = {
+  /** a message without file: `reason` not_a_receipt, or pennylane_not_connected (a summary asked before the connection) */
   messageIgnored: 'ticket.message.ignored',
   messageRejected: 'ticket.message.rejected',
   duplicateDelivery: 'ticket.duplicate_delivery',

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../prisma/index.js';
+import { Prisma, PrismaService } from '../../prisma/index.js';
 import type { Channel } from '../../messaging/index.js';
 import type { User } from '../models/user.js';
 
@@ -33,6 +33,30 @@ export class UserRepository {
       where: { channel_externalId: { channel, externalId } },
       select: USER_FIELDS,
     });
+  }
+
+  /**
+   * Registers someone with a company of their own (a trial, decision 033):
+   * both rows or neither (a nested create). `null` when someone is already
+   * registered with this identity, e.g. their other first message, received
+   * at the same time: the unique constraint decides, not a lookup first.
+   */
+  async createWithCompany(
+    channel: Channel,
+    externalId: string,
+  ): Promise<User | null> {
+    try {
+      return await this.prismaService.user.create({
+        data: { channel, externalId, company: { create: {} } },
+        select: USER_FIELDS,
+      });
+    } catch (error) {
+      const isAlreadyRegistered =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002';
+      if (isAlreadyRegistered) return null;
+      throw error;
+    }
   }
 
   /** When the user last got a summary of their tickets (registered: then). */

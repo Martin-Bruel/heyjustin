@@ -7,6 +7,7 @@ import {
   type PennylaneSupplier,
   type PennylaneSuppliersService,
   PennylaneNotConnectedError,
+  PennylaneUnavailableError,
 } from '../../pennylane/index.js';
 
 import { ReceiptReadingError } from '../errors/receipt-reading.error.js';
@@ -326,6 +327,36 @@ describe('ReceiptReaderService', () => {
     });
   });
 
+  it('reads without suppliers when the company has not connected Pennylane yet', async () => {
+    const requests: ReadDocumentRequest<typeof receiptReadingSchema>[] = [];
+    const reader = new ReceiptReaderService(
+      {
+        read: async (
+          request: ReadDocumentRequest<typeof receiptReadingSchema>,
+        ) => {
+          requests.push(request);
+          return reading;
+        },
+      } as unknown as DocumentReaderService,
+      {
+        list: async () => {
+          throw new PennylaneNotConnectedError();
+        },
+      } as unknown as PennylaneSuppliersService,
+    );
+
+    const extraction = await reader.read(document, 'c1', null);
+
+    // no list sent, and the AI's choice is none of the company's suppliers
+    expect(requests[0].context).toBe('');
+    expect(extraction.supplier).toEqual({
+      pennylaneId: null,
+      name: 'Acme',
+      vatNumber: null,
+      registrationNumber: null,
+    });
+  });
+
   describe('reports its failures', () => {
     /** A reader whose listing of the company's suppliers throws `error`. */
     const readerListingFailsWith = (error: Error) =>
@@ -339,7 +370,7 @@ describe('ReceiptReaderService', () => {
       );
 
     it('as a ReceiptReadingError with a code safe to keep', async () => {
-      const pennylaneFailure = new PennylaneNotConnectedError();
+      const pennylaneFailure = new PennylaneUnavailableError();
 
       const read = readerListingFailsWith(pennylaneFailure).read(
         document,
@@ -349,7 +380,7 @@ describe('ReceiptReaderService', () => {
 
       await expect(read).rejects.toBeInstanceOf(ReceiptReadingError);
       await expect(read).rejects.toMatchObject({
-        code: 'PENNYLANE_NOT_CONNECTED',
+        code: 'PENNYLANE_UNAVAILABLE',
         cause: pennylaneFailure,
       });
     });

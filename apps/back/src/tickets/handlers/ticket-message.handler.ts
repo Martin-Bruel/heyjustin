@@ -1,5 +1,6 @@
 import { Logger } from '../../logging/index.js';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { CompanyRepository } from '../../companies/index.js';
 import {
   type IncomingMessage,
   MessagingGateway,
@@ -29,6 +30,10 @@ const SUPPORTED_RECEIPT_TYPES: ReadonlySet<string> = new Set([
  * command (`summary`, in any language) into a summary. Not a Nest @Controller: it receives events, not
  * HTTP requests.
  *
+ * The summary is only for a company connected to Pennylane: before that (a
+ * trial, decision 033), the command is ignored like any other text, so a
+ * stranger gets nothing more than the welcome.
+ *
  * Subscribes through UserMessagesService: only registered users get here,
  * with their sender already identified.
  *
@@ -48,6 +53,7 @@ export class TicketMessageHandler implements OnModuleInit {
     private readonly receiveTicketService: ReceiveTicketService,
     private readonly sendSummaryService: SendSummaryService,
     private readonly ticketNotifierService: TicketNotifierService,
+    private readonly companyRepository: CompanyRepository,
   ) {}
 
   onModuleInit() {
@@ -60,14 +66,22 @@ export class TicketMessageHandler implements OnModuleInit {
     const sourceMessage = new SourceMessage(message.channel, message.messageId);
 
     if (message.attachments.length === 0) {
-      if (isSummaryCommand(message.text)) {
+      const isSummaryAsked = isSummaryCommand(message.text);
+      if (
+        isSummaryAsked &&
+        (await this.companyRepository.hasPennylaneToken(sender.companyId))
+      ) {
         await this.sendSummaryService.send(sender, sourceMessage);
         return;
       }
-      // any other text: not a receipt
+      // any other text (not a receipt), or a summary before Pennylane is
+      // connected (nothing imported to tell)
       this.logger.debug(
         'Message without file ignored',
         TICKET_LOG_EVENTS.messageIgnored,
+        {
+          reason: isSummaryAsked ? 'pennylane_not_connected' : 'not_a_receipt',
+        },
       );
       return;
     }

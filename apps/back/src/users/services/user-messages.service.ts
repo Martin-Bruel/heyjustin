@@ -20,17 +20,27 @@ export type UserClickHandler = (
 ) => Promise<void>;
 
 /**
+ * Registers the unknown sender of a message, or gives `null` to leave them
+ * ignored.
+ */
+export type UnknownSenderHandler = (
+  message: IncomingMessage,
+) => Promise<User | null>;
+
+/**
  * Messages from registered users, with their sender already identified.
  * The single place where unknown senders are dropped: business modules
  * subscribe here instead of MessagingGateway.onMessage().
  *
- * Messaging stays a plain transport (it does not know users), so a future
- * module answering unknown senders (e.g. onboarding) can still subscribe to
- * the gateway directly.
+ * An unknown sender's message first goes to the module that registers
+ * people, when one is loaded (onboarding, saas edition: decision 033): once
+ * registered, their message goes on like any user's. Their clicks are
+ * dropped (no recap was ever sent to them).
  */
 @Injectable()
 export class UserMessagesService {
   private readonly logger = new Logger(UserMessagesService.name);
+  private unknownSenderHandler: UnknownSenderHandler | null = null;
 
   constructor(
     private readonly messagingGateway: MessagingGateway,
@@ -39,15 +49,27 @@ export class UserMessagesService {
 
   onUserMessage(handler: UserMessageHandler): void {
     this.messagingGateway.onMessage(async (message) => {
-      const sender = await this.userRepository.findByIdentity(
-        message.channel,
-        message.senderId,
-      );
+      const sender =
+        (await this.userRepository.findByIdentity(
+          message.channel,
+          message.senderId,
+        )) ?? (await this.unknownSenderHandler?.(message));
       if (!sender) return this.logUnknownSender(message.senderId);
       // every following log of the flow carries the sender's ids
       assignLogContext({ userId: sender.id, companyId: sender.companyId });
       await handler(message, sender);
     });
+  }
+
+  /**
+   * Hands unknown senders to `handler` instead of dropping them. One handler
+   * only: two could register the same person twice.
+   */
+  onUnknownSender(handler: UnknownSenderHandler): void {
+    if (this.unknownSenderHandler) {
+      throw new Error('An unknown sender handler is already registered');
+    }
+    this.unknownSenderHandler = handler;
   }
 
   /** Clicks on our buttons, by registered users only. */

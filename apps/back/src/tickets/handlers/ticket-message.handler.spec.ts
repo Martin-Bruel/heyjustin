@@ -1,3 +1,4 @@
+import type { CompanyRepository } from '../../companies/index.js';
 import type {
   IncomingMessage,
   MessagingGateway,
@@ -20,7 +21,8 @@ const alice: User = {
   language: 'en',
 };
 
-function setup() {
+/** `isPennylaneConnected`: whether alice's company has connected Pennylane. */
+function setup(isPennylaneConnected = true) {
   const downloads: string[] = [];
   const received: {
     sender: User;
@@ -72,6 +74,10 @@ function setup() {
     },
   } as unknown as SendSummaryService;
 
+  const companies = {
+    hasPennylaneToken: async () => isPennylaneConnected,
+  } as unknown as CompanyRepository;
+
   return {
     handler: new TicketMessageHandler(
       userMessages,
@@ -79,6 +85,7 @@ function setup() {
       receiveTicket,
       sendSummary,
       notifier,
+      companies,
     ),
     downloads,
     received,
@@ -190,6 +197,14 @@ describe('TicketMessageHandler', () => {
       ]);
     },
   );
+
+  it('ignores the command before the company connects Pennylane (a trial)', async () => {
+    const { handler, summaries } = setup(false);
+
+    await handler.handle(message([], 'summary'), alice);
+
+    expect(summaries).toEqual([]);
+  });
 
   it.each(['lunch', 'my summary please', null])(
     'ignores another message without a file: %o',

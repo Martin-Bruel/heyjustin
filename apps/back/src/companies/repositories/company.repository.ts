@@ -26,6 +26,17 @@ export class CompanyRepository {
   }
 
   /**
+   * Whether the company has connected Pennylane: a trial has not yet
+   * (decision 033). Reads no secret.
+   */
+  async hasPennylaneToken(companyId: string): Promise<boolean> {
+    const connectedCompanyCount = await this.prismaService.company.count({
+      where: { id: companyId, pennylaneApiToken: { not: null } },
+    });
+    return connectedCompanyCount > 0;
+  }
+
+  /**
    * Creates the company with this id, or updates its token. An upsert on the
    * id: two instances starting together cannot create it twice. The name is
    * only set on creation, so a rename in the database is kept.

@@ -1,7 +1,9 @@
 import {
+  type Channel,
   ChannelStrategy,
   MessagingUnavailableError,
   type ClickHandler,
+  type MessageHandler,
   type OutgoingMessage,
   type ProcessingTarget,
   type ReactionUpdate,
@@ -9,7 +11,6 @@ import {
 
 /** A messaging app that records what we send, plugged into the real gateway. */
 export class RecordingStrategy extends ChannelStrategy {
-  readonly channel = 'DISCORD';
   readonly sent: Omit<OutgoingMessage, 'channel'>[] = [];
   readonly reactions: Omit<ReactionUpdate, 'channel'>[] = [];
   /** processing indicators shown, and whether each was stopped */
@@ -17,8 +18,16 @@ export class RecordingStrategy extends ChannelStrategy {
   /** makes showProcessing fail, like an app refusing it */
   processingError: Error | null = null;
   clickHandler: ClickHandler | null = null;
+  /** what the gateway subscribed: call it to receive a message */
+  messageHandler: MessageHandler | null = null;
 
-  listen() {}
+  constructor(readonly channel: Channel = 'DISCORD') {
+    super();
+  }
+
+  listen(handler: MessageHandler) {
+    this.messageHandler = handler;
+  }
   listenToClicks(handler: ClickHandler) {
     this.clickHandler = handler;
   }

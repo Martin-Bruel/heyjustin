@@ -7,6 +7,7 @@ import {
 } from '../../ai/index.js';
 import {
   PennylaneError,
+  PennylaneNotConnectedError,
   type PennylaneSupplier,
   PennylaneSuppliersService,
 } from '../../pennylane/index.js';
@@ -54,6 +55,10 @@ export class ReceiptReaderService {
    * not be listed (its `code` is safe to keep). Any other error is an
    * incident, thrown as is. `note`: what the sender wrote with the document
    * (a hint, such as the supplier's name on a blurry photo), or `null`.
+   *
+   * A company not connected to Pennylane yet (a trial, decisions 033 and
+   * 034) has no suppliers to match: the supplier is the printed one. Its
+   * receipt is read again once Pennylane is connected.
    */
   async read(
     document: AiDocument,
@@ -62,13 +67,19 @@ export class ReceiptReaderService {
   ): Promise<Extraction> {
     const startedAt = Date.now();
     try {
-      // the company's suppliers, to find the one that issued the receipt (not
-      // connected, Pennylane down: a PennylaneError). Once: identifiers
-      // normalized like the printed ones (every comparison below is an
-      // equality), oldest first: Pennylane ids grow with time, and among
-      // duplicates the oldest wins
+      // the company's suppliers, to find the one that issued the receipt
+      // (Pennylane down: a PennylaneError); `null` when it has not connected
+      // Pennylane yet. Once: identifiers normalized like the printed ones
+      // (every comparison below is an equality), oldest first: Pennylane ids
+      // grow with time, and among duplicates the oldest wins
+      const companySuppliers = await this.pennylaneSuppliersService
+        .list(companyId)
+        .catch((error: unknown) => {
+          if (error instanceof PennylaneNotConnectedError) return null;
+          throw error;
+        });
       const suppliers = this.normalizeSupplierIdentifiers(
-        await this.pennylaneSuppliersService.list(companyId),
+        companySuppliers ?? [],
       ).sort((a, b) => a.id - b.id);
       // one AI call: the facts printed on the document (helped by the
       // sender's note), and which of the known suppliers issued it (the first
@@ -102,6 +113,7 @@ export class ReceiptReaderService {
         {
           durationMs: Date.now() - startedAt,
           supplierMatched: supplier.pennylaneId !== null,
+          pennylaneConnected: companySuppliers !== null,
           withNote: note !== null,
         },
       );

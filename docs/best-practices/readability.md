@@ -41,8 +41,15 @@ async matchCompany(companyId: string): Promise<void> {
 - **No function that adds nothing.** A wrapper around another function
   (`tryToReadReceipt()` calling `readReceipt()`), or a one-line comparison
   (`isAnotherIdentifier(a, b)`), is inlined. Name the value instead:
-  `const printedVatNumberIsAnother = …`. A function earns its place when it
-  holds a step with a name in the algorithm, or is reused.
+  `const printedVatNumberIsAnother = …`.
+- **No private method for a single action used once.** A private method
+  called from one place that does one thing (one call, with its
+  `try`/`catch`) is inlined into its caller, a comment naming the step:
+  `sendWelcome(user)`, which only sent a message best-effort, is the `try`
+  around `messagingGateway.send()` in `StartTrialService.start()`. A
+  function earns its place when it is reused, or holds a step of several
+  actions or a decision that would drown the algorithm (`matchSupplier`,
+  `sortTickets`).
 - **The exception: business orchestrators** (`extract`, `import`,
   `matchCompany`, a message handler) pilot a use case step by step. They
   stay short and call single-purpose steps.

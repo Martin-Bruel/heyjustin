@@ -13,6 +13,7 @@ employee sees the progress through a reaction on their message.
 | Term | Meaning |
 |---|---|
 | **Company** | A customer of the product, with its Pennylane account. |
+| **Trial** | In the saas edition, a company and its user created by the first message of an unknown WhatsApp number: the number is the account ([decision 033](decisions/033-whatsapp-trial.md)). Pennylane is connected later. |
 | **User** | An employee sending receipts. Belongs to one company, talks to us on **exactly one channel**, in **one language** (`fr` by default, or `en`). |
 | **Channel** | The messaging app (`WHATSAPP`, `DISCORD`). Owned by the `messaging` module. |
 | **External id** | The user on their channel: phone number on WhatsApp (`33612345678`), user id on Discord. |
@@ -58,7 +59,10 @@ No reaction before the import: the conversation shows the progress
 
 1. A user sends a message on their channel. `messaging` normalizes it.
 2. `users` identifies the sender from (channel, external id); unknown senders
-   are dropped there.
+   are dropped there. In the saas edition, an unknown WhatsApp number is
+   handed to `onboarding` first, which starts a trial (a company of its own
+   and its user; a message without a file gets a welcome), then the message
+   goes on ([decision 033](decisions/033-whatsapp-trial.md)).
 3. `tickets` keeps messages with exactly one file, of a type the AI reads
    and Pennylane accepts (PDF, JPEG, PNG, GIF). Several files, whatever
    their types: none is processed, the user is asked to send one receipt per
@@ -66,8 +70,10 @@ No reaction before the import: the conversation shows the progress
    JPEG, PNG or PDF. No file: ignored.
 4. The file is downloaded, the ticket is created `RECEIVED` with its file;
    the user sees "is typing…" until the recap (best-effort).
-5. `receipts` lists the company's Pennylane suppliers (no token or
-   Pennylane down → `FAILED`, ❌).
+5. `receipts` lists the company's Pennylane suppliers (Pennylane down →
+   `FAILED`, ❌). No token yet (a trial): read without them, the supplier
+   as printed (the receipt is read again once Pennylane is connected,
+   [decision 034](decisions/034-first-receipt-preview.md)).
 6. Reading, one AI call with the file, the message's caption as a hint
    (the supplier's name on a blurry photo,
    [decision 031](decisions/031-caption-as-hint.md)) and the suppliers
@@ -144,6 +150,9 @@ change of their tickets since their last summary (30 days at most), grouped
 by what became of them (matched, to be matched by the accountant, waiting
 for the payment, not imported, waiting for the validation). The recap ends
 with a line naming the command.
+Before the company connects Pennylane (a trial,
+[decision 033](decisions/033-whatsapp-trial.md)), the command is ignored like
+any other text.
 
 ## Modules
 
@@ -151,6 +160,7 @@ with a line naming the command.
 src/
 ├── messaging/   # generic transport: gateway + one strategy per app (discord/). Owns Channel.
 ├── users/       # users, their channel and language; identifies senders (UserMessagesService)
+├── onboarding/  # saas only: an unknown WhatsApp number starts a trial (company + user)
 ├── companies/   # companies and their secrets (Pennylane token, encrypted)
 ├── tickets/     # the ticket lifecycle and its InvoiceDetails, from reception to the bank match
 ├── receipts/    # what a receipt is and how it is read: schema, prompt, rules. Gives an Extraction (a result).
@@ -161,7 +171,8 @@ src/
 └── prisma/      # database client
 ```
 
-Dependencies: `tickets → users → messaging`, `users → i18n`, `tickets → i18n`,
+Dependencies: `tickets → users → messaging`, `onboarding → users`,
+`onboarding → messaging`, `users → i18n`, `tickets → i18n`,
 `tickets → receipts → ai`, `tickets → receipts → pennylane → companies`,
 `tickets → pennylane`, everyone → `prisma`. Each module
 exposes its public API in `index.ts`.

@@ -1,6 +1,6 @@
 # 033: The trial starts on WhatsApp, the website only takes the Pennylane token
 
-Date: 2026-12-15 · Status: accepted · Supersedes the sign-up, the admin and the website of [032](032-onboarding-website.md) · Amends [003](003-unknown-senders-dropped-in-users.md) (saas edition) · Issue #8
+Date: 2026-12-15 · Status: accepted · Supersedes the sign-up, the admin and the website of [032](032-onboarding-website.md) · Amends [003](003-unknown-senders-dropped-in-users.md) (saas edition) · Issue #8 · The first receipt before the connection superseded by [034](034-first-receipt-preview.md) (a preview, read again once connected)
 
 ## Context
 

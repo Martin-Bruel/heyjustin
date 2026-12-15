@@ -75,7 +75,7 @@ function setup() {
       buttonId: 'ticket:validate:t1',
     });
 
-  return { deliver, received, contexts, click, clicks };
+  return { service, deliver, received, contexts, click, clicks };
 }
 
 describe('UserMessagesService', () => {
@@ -110,6 +110,67 @@ describe('UserMessagesService', () => {
     );
     expect(JSON.stringify(logs.mock.calls)).not.toContain('33612345678');
     logs.mockRestore();
+  });
+
+  describe('with a module registering unknown senders', () => {
+    const bob: User = { ...alice, id: 'u2', externalId: '33612345678' };
+
+    it('relays the message of the sender it registers', async () => {
+      const { service, deliver, received, contexts } = setup();
+      const handled: string[] = [];
+      service.onUnknownSender(async (message) => {
+        handled.push(message.senderId);
+        return bob;
+      });
+
+      await deliver('33612345678');
+
+      expect(handled).toEqual(['33612345678']);
+      expect(received).toHaveLength(1);
+      expect(received[0][1]).toBe(bob);
+      expect(contexts[0]).toMatchObject({ userId: 'u2', companyId: 'c1' });
+    });
+
+    it('never asks it about a registered user', async () => {
+      const { service, deliver, received } = setup();
+      const handled: string[] = [];
+      service.onUnknownSender(async (message) => {
+        handled.push(message.senderId);
+        return null;
+      });
+
+      await deliver('alice');
+
+      expect(handled).toEqual([]);
+      expect(received[0][1]).toBe(alice);
+    });
+
+    it('drops the message of a sender it leaves unregistered', async () => {
+      const logs = vi
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => {});
+      const { service, deliver, received } = setup();
+      service.onUnknownSender(async () => null);
+
+      await deliver('33612345678');
+
+      expect(received).toEqual([]);
+      expect(logs).toHaveBeenCalledWith(
+        'Message from an unknown sender ignored',
+        'users.sender.unknown',
+        { senderIdLast4: '5678' },
+      );
+      logs.mockRestore();
+    });
+
+    it('accepts one module only', () => {
+      const { service } = setup();
+      service.onUnknownSender(async () => null);
+
+      expect(() => service.onUnknownSender(async () => null)).toThrow(
+        'An unknown sender handler is already registered',
+      );
+    });
   });
 
   it('relays clicks of registered users only', async () => {
