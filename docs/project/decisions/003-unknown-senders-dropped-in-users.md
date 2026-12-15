@@ -1,6 +1,6 @@
 # 003: Unknown senders are dropped in the users module
 
-Date: 2026-11-20 · Status: accepted
+Date: 2026-11-20 · Status: accepted · In the saas edition, a first message starts a trial: [033](033-whatsapp-trial.md)
 
 ## Context
 

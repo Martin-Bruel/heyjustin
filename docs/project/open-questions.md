@@ -69,9 +69,12 @@ To validate with users before building.
   loss at the cap with many suppliers: lower the cap (1 000), raise the
   price, or price per employee. Sending the supplier list before the file
   would let Mistral cache it (cached input 10× cheaper, conditions to check).
-- **Accounting firms**, likely the main customer: many client files (one
-  company and one Pennylane token each, check whether Pennylane offers a
-  firm-level access), invoices received in batches, no chatting with a bot
+- **Accounting firms**, likely the main customer: many client files, the
+  Pennylane API closed to their clients' plans below Essentiel (decision
+  033). A firm token reaches every company the firm manages: does it work on
+  a Collaboratif company, and may a firm give it to us (asked to Pennylane,
+  to test with a firm)? Dext already takes receipts over WhatsApp for firms.
+  Invoices received in batches, no chatting with a bot
   per invoice. Priced per client file and per month, with volume tiers.
   Pennylane already has a collection email address and OCR: our value must
   be less review work. To ask 3 to 5 firms: how they receive invoices, what

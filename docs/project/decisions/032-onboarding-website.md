@@ -1,6 +1,6 @@
 # 032: The onboarding website, employees join with an invitation link
 
-Date: 2026-12-11 · Status: accepted · Amends [011](011-pennylane-api-token.md) (the token set from the site in the saas edition) · Issue #8
+Date: 2026-12-11 · Status: sign-up, admin and website superseded by [033](033-whatsapp-trial.md) (the trial starts on WhatsApp) · Amends [011](011-pennylane-api-token.md) (the token set from the site in the saas edition) · Issue #8
 
 ## Context
 
