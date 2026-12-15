@@ -133,9 +133,9 @@ a trial's company has no Pennylane token yet
    the company's waiting receipt is read again with its suppliers (back to
    `RECEIVED`, once), and gets the usual recap.
 
-Only the SHA-256 of a link's code is stored. In the self-hosted edition
-there is no page to connect from: a receipt of a company without a token
-fails `PENNYLANE_NOT_CONNECTED`, unread.
+Only the SHA-256 of a link's code is stored. The self-hosted edition has
+no trial and no page to connect from: its only company gets its token at
+startup (`PENNYLANE_API_TOKEN`), so its receipts are always read connected.
 
 ## Validating a receipt (implemented)
 

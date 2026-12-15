@@ -42,8 +42,8 @@ import { ValidationAnswerService } from './services/validation-answer.service.js
     CompaniesModule,
     PennylaneModule,
     // saas only: the links to connect Pennylane sent with a receipt's
-    // preview (decision 034); self-hosted, a company without a token cannot
-    // connect from the conversation
+    // preview (decision 034); self-hosted, the only company gets its token
+    // at startup
     ConditionalModule.registerWhen(
       OnboardingModule,
       (env) => env.HEYJUSTIN_EDITION === 'saas',

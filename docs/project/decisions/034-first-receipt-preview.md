@@ -55,7 +55,7 @@ imports the receipt once the token is saved. Building it showed:
 - The link expires with the waiting ticket, and connects its company.
 - The database holds the one waiting receipt of a user (a unique column),
   from its reception: receipts sent at the same time cannot all wait.
-- Self-hosted: a company without a token has no page to connect from; its
-  receipt fails as not connected, unread, as before the trial.
+- Self-hosted: no trial and no page to connect from; its only company gets
+  its token at startup (`PENNYLANE_API_TOKEN`), so it is always connected.
 - `summary` stays ignored before the connection: there is nothing imported
   to tell.

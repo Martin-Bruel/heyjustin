@@ -88,13 +88,10 @@ function incomingDocument() {
 }
 const { document } = incomingDocument();
 
-/**
- * `isPennylaneConnected`: whether alice's company has its token;
- * `withConnectionLinks`: whether onboarding gives connection links (saas).
- */
+/** `isPennylaneConnected`: whether alice's company has its token. */
 function setup(
   readerResult: Extraction | Error = extraction,
-  { isPennylaneConnected = true, withConnectionLinks = true } = {},
+  { isPennylaneConnected = true } = {},
 ) {
   const { repository, ...tickets } = inMemoryTickets();
   const discord = new RecordingStrategy();
@@ -120,7 +117,7 @@ function setup(
     notifier,
     new TicketReactionService(repository, notifier),
     companies,
-    withConnectionLinks ? createConnectionLinkService : undefined,
+    createConnectionLinkService,
   );
 
   /** The stored status of the ticket each time a message is sent. */
@@ -445,24 +442,6 @@ describe('ReceiveTicketService', () => {
         status: 'FAILED',
         errorCode: 'TICKET_RECAP_NOT_SENT',
       });
-    });
-
-    it('fails it unread without a page to connect from (self-hosted)', async () => {
-      const { service, tickets, discord, reads } = setup(extraction, {
-        ...notConnected,
-        withConnectionLinks: false,
-      });
-
-      const ticket = await service.receive(alice, document);
-
-      expect(reads).toEqual([]);
-      expect(tickets.stored(ticket!.id)!.state).toEqual({
-        status: 'FAILED',
-        errorCode: 'PENNYLANE_NOT_CONNECTED',
-        invoiceDetails: null,
-      });
-      expect(discord.sent[0].text).toContain('Pennylane is not connected');
-      expect(discord.reactions.map((r) => r.emoji)).toEqual(['❌']);
     });
   });
 
