@@ -21,6 +21,8 @@ employee sees the progress through a reaction on their message.
 | **Source message** | The user's message carrying the receipt: channel + message id. Idempotency key, target of reactions and replies. |
 | **Invoice details** | What the ticket's supplier invoice is made of (`InvoiceDetails`), recorded once from the reading of the receipt ([decision 019](decisions/019-invoice-details-owned-by-tickets.md)): the supplier the invoice goes to (the existing one as Pennylane has it, or a new one as read: name, VAT number, SIREN), date, total (VAT included) and VAT in cents, one VAT line per rate (rate in basis points, base and VAT in cents, adding up to the totals: [decision 029](decisions/029-several-vat-rates.md)), currency. Owned by the `tickets` module; `receipts` only gives the reading result (`Extraction`). |
 | **Recap** | The message showing the invoice details, with *Validate* / *Cancel* buttons. A misread is corrected by cancelling and sending the receipt again with a hint as its caption ([decision 031](decisions/031-caption-as-hint.md)). |
+| **Preview** | Before the company connects Pennylane: what was read of a receipt, without buttons, with the connection link ([decision 034](decisions/034-first-receipt-preview.md)). |
+| **Connection link** | A one-time link to the web page where a company pastes its Pennylane token, valid until 23 hours after the receipt it came with. The token never goes through the conversation. |
 | **Reaction** | The emoji put on the source message to show the ticket progress. |
 
 User-facing texts are in each user's language (`User.language`, French by
@@ -33,14 +35,17 @@ Each message holds its texts, every language side by side
 
 ```
 RECEIVED ──recordInvoiceDetails──▶ AWAITING_VALIDATION ──startImport──▶ IMPORTING ──recordPennylaneImport──▶ PENDING_MATCH
-  │                                   │                                  │                                     │
-  ├──markAsDuplicate──▶ DUPLICATE      ├──cancel──▶ CANCELLED             │                                     ├──matchTransaction──▶ MATCHED
-  └──fail──▶ FAILED ◀─────────────────┴──────────────────────────────────┘ (fail)                              └──requireManualMatching──▶ MANUAL
+  │  ▲                                │                                   │                                   │
+  │  └─restartReading─┐               ├──cancel──▶ CANCELLED              │                                   ├──matchTransaction──▶ MATCHED
+  ├──awaitConnection──▶ AWAITING_CONNECTION                               │                                   └──requireManualMatching──▶ MANUAL
+  ├──markAsDuplicate──▶ DUPLICATE      │                                   │
+  └──fail──▶ FAILED ◀─────────────────┴───────────────────────────────────┘ (fail, also from AWAITING_CONNECTION)
 ```
 
 | Status | Meaning | Data | Reaction |
 |---|---|---|---|
-| `RECEIVED` | File stored, reading in progress | — | — ("is typing…") |
+| `RECEIVED` | File stored, reading in progress | whether received before the company connected Pennylane (then its user's waiting receipt) | — ("is typing…") |
+| `AWAITING_CONNECTION` | Read before the company connected Pennylane, preview sent with the connection link; read again once connected ([decision 034](decisions/034-first-receipt-preview.md)) | invoice details as read without the suppliers (never imported) | — (the preview) |
 | `AWAITING_VALIDATION` | Recap sent, waiting for the user | invoice details | — (the recap) |
 | `IMPORTING` | Validated, Pennylane import in progress | invoice details, Pennylane supplier id once it exists | — (the recap) |
 | `PENDING_MATCH` | Imported in Pennylane, bank transaction not there yet | invoice details, Pennylane supplier + invoice ids | 📥 |
@@ -72,8 +77,8 @@ No reaction before the import: the conversation shows the progress
    the user sees "is typing…" until the recap (best-effort).
 5. `receipts` lists the company's Pennylane suppliers (Pennylane down →
    `FAILED`, ❌). No token yet (a trial): read without them, the supplier
-   as printed (the receipt is read again once Pennylane is connected,
-   [decision 034](decisions/034-first-receipt-preview.md)).
+   as printed, and a preview instead of the recap (see *Before Pennylane is
+   connected*).
 6. Reading, one AI call with the file, the message's caption as a hint
    (the supplier's name on a blurry photo,
    [decision 031](decisions/031-caption-as-hint.md)) and the suppliers
@@ -95,6 +100,42 @@ one document, missing or unreadable fields.
 A message already turned into a ticket (same source message) is ignored,
 before its file is downloaded. The replies to a rejected message (several
 files, unsupported type) are best-effort, like every message but the recap.
+
+## Before Pennylane is connected (implemented)
+
+[Decision 034](decisions/034-first-receipt-preview.md). In the saas edition,
+a trial's company has no Pennylane token yet
+([decision 033](decisions/033-whatsapp-trial.md)):
+
+1. A receipt is read without the suppliers; the ticket keeps what was read,
+   `AWAITING_CONNECTION`, and the user gets a preview with a connection
+   link (the preview that cannot be sent → `FAILED`, as the recap). The link
+   expires 23 hours after the receipt: the recap that follows the
+   connection is always sent within WhatsApp's 24-hour window, never as a
+   template.
+2. One receipt waits per user, from its reception (while it is read, then
+   `AWAITING_CONNECTION`). Another receipt meanwhile is ignored: neither
+   read nor answered, and not downloaded unless sent at the same time (the
+   database keeps one: `Ticket.connectionWaitUserId` is unique). Once the
+   link expired, the waiting ticket ends `FAILED`
+   (`TICKET_CONNECTION_EXPIRED`, ❌) and the new receipt goes through step 1.
+3. The connection page (`apps/web`, the link's code in its fragment, so
+   never sent to the web server) checks the link (`POST
+   /pennylane-connection/check`: 204, or 410 when used, expired or unknown),
+   then sends the token (`POST /pennylane-connection`). The token is checked
+   against Pennylane before it is stored
+   ([decision 011](decisions/011-pennylane-api-token.md)): refused → 422
+   (`invalid_token`, or `missing_scopes` with them), the link still usable;
+   Pennylane down → 503. Accepted → stored encrypted with the company's name
+   from Pennylane, the link used, 204.
+4. `onboarding` announces the connection (`PENNYLANE_CONNECTED`, an
+   in-process event); `tickets` handles it as it would a received message:
+   the company's waiting receipt is read again with its suppliers (back to
+   `RECEIVED`, once), and gets the usual recap.
+
+Only the SHA-256 of a link's code is stored. In the self-hosted edition
+there is no page to connect from: a receipt of a company without a token
+fails `PENNYLANE_NOT_CONNECTED`, unread.
 
 ## Validating a receipt (implemented)
 
@@ -160,7 +201,7 @@ any other text.
 src/
 ├── messaging/   # generic transport: gateway + one strategy per app (discord/). Owns Channel.
 ├── users/       # users, their channel and language; identifies senders (UserMessagesService)
-├── onboarding/  # saas only: an unknown WhatsApp number starts a trial (company + user)
+├── onboarding/  # saas only: an unknown WhatsApp number starts a trial (company + user); connection links and the API of the page connecting Pennylane
 ├── companies/   # companies and their secrets (Pennylane token, encrypted)
 ├── tickets/     # the ticket lifecycle and its InvoiceDetails, from reception to the bank match
 ├── receipts/    # what a receipt is and how it is read: schema, prompt, rules. Gives an Extraction (a result).
@@ -171,11 +212,16 @@ src/
 └── prisma/      # database client
 ```
 
-Dependencies: `tickets → users → messaging`, `onboarding → users`,
-`onboarding → messaging`, `users → i18n`, `tickets → i18n`,
+Dependencies: `tickets → users → messaging`, `tickets → onboarding` (saas
+only, for the connection links), `onboarding → users`,
+`onboarding → messaging`, `onboarding → companies`,
+`onboarding → pennylane`, `users → i18n`, `tickets → i18n`,
 `tickets → receipts → ai`, `tickets → receipts → pennylane → companies`,
-`tickets → pennylane`, everyone → `prisma`. Each module
-exposes its public API in `index.ts`.
+`tickets → pennylane`, `tickets → companies`, everyone → `prisma`. A module
+that must reach one depending on it subscribes it with a callback
+(`onUnknownSender`) or announces an event it listens to
+(`PENNYLANE_CONNECTED`): no cycle. Each module exposes its public API in
+`index.ts`.
 
 ## Channels
 
@@ -199,4 +245,5 @@ reasoning; `PENNYLANE_API_TOKEN` creates a default company,
 service: Mistral Small at its default reasoning, fixed in code
 ([decision 030](decisions/030-small-reads-first.md)); those variables
 are refused). Pennylane tokens are per company, stored encrypted with
-`SECRETS_ENCRYPTION_KEY`.
+`SECRETS_ENCRYPTION_KEY`. In saas, `WEB_URL` (the web app) builds the
+connection links and is the only origin CORS allows.

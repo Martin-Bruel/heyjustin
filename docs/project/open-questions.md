@@ -57,6 +57,12 @@ Settle these before building on them; turn a settled point into a decision recor
   restart is never resumed (the import is not safe to run again since
   decision 020: a resume would look the invoice up by `external_reference`).
 - Ticket ids are UUID v4 (`randomUUID`), while Prisma defaults to v7.
+- One user per company in the saas: a trial creates both (decision 033).
+  Adding numbers (users) to an existing company, e.g. by an invitation
+  code, is to design.
+- A Pennylane token revoked after the connection (401): the user should be
+  asked to connect again, possibly outside the WhatsApp 24-hour window
+  (templates, which we avoid).
 
 ## Product (later)
 

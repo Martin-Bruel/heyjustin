@@ -14,11 +14,14 @@ Inside a module, files are grouped by role, folder names in the **plural**:
 ```
 src/<module>/
 ├── controllers/    # HTTP entry points (@Controller)
+├── dto/            # what an HTTP request carries, one DTO per body or query (`dto/`, as Nest names it)
+├── filters/        # exception filters: the module's errors as HTTP answers
 ├── handlers/       # non-HTTP entry points: messages, events
 ├── services/       # business flows, one service per use case
 ├── repositories/   # persistence (+ row mappers)
 ├── models/         # entities, value objects, state machines
 ├── errors/         # business errors of the module
+├── events/         # in-process events the module announces: their name and payload (`pennylane-connected.event.ts`)
 ├── messages/       # texts sent to users, one file per message, its languages side by side
 ├── utils/          # pure functions and the constants they use, one subject per file
 ├── index.ts        # public API
@@ -90,10 +93,18 @@ tickets ──▶ users ──▶ messaging
 
 - A technical module (`messaging`, `prisma`) never imports a business module.
 - When a lower module must call a higher one (e.g. deliver a received message),
-  the higher one **subscribes** with a callback (`gateway.onMessage(handler)`):
-  the dependency keeps pointing down.
-- If two modules import each other, the split is wrong: do not reach for
-  `forwardRef`, move the shared part down or invert with a subscription.
+  the higher one **subscribes** with a callback (`gateway.onMessage(handler)`),
+  or the lower one **announces an event** the higher one handles
+  (`@nestjs/event-emitter`: onboarding emits `PENNYLANE_CONNECTED`, a
+  handler of tickets has `@OnEvent(PENNYLANE_CONNECTED)`): the dependency
+  keeps pointing down.
+- If two modules import each other, first check the split: move the shared
+  part down or invert with a subscription. `forwardRef` (Nest's way to
+  resolve a cycle) is allowed for a specific case, approved by the
+  maintainer, with a comment where it is used saying why. Never inside
+  `ConditionalModule.registerWhen()`: it resolves the reference at once, and
+  the app fails at startup (`Cannot access … before initialization`), which
+  vitest does not show.
 
 ## Shared concepts have an owner
 

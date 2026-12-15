@@ -95,6 +95,10 @@ every log automatically, through a context that follows the flow across
 
 - Open the context once, at the entry point of a flow (`runInLogContext(fields, fn)`),
   then add fields as they become known (`assignLogContext({ ticketId })`).
+  An HTTP request gets its context from `HttpLogContextInterceptor`,
+  mounted for the whole app by `LoggingModule`: a controller never opens one.
+  Guards and exception filters run outside it: log there only what needs
+  no flow. The other entry points (a message, a job) call `runInLogContext`.
   For one iteration of a loop (a company, then a ticket, of a job), add them
   to its logs only: `runInChildLogContext({ ticketId }, fn)`.
 - A log never passes a field of the context in its payload: within a flow,
@@ -136,7 +140,9 @@ every log automatically, through a context that follows the flow across
 
 - Catch and log unhandled errors once, at the entry point of the flow
   (e.g. the messaging gateway), the error in the payload:
-  `logger.error('Message handler failed', event, { error })`. `Logger` only
+  `logger.error('Message handler failed', event, { error })`. For an HTTP
+  request, Nest's exception handler is that entry point: it logs an error
+  no filter answers (a 500), outside the request's flow. `Logger` only
   passes it; `AppLogger` writes it, with Nest's own serializer for a bug
   (`serializeError`: name, message, stack, a Node error's `code`
   (`ECONNREFUSED`), its cause). How a log is written is AppLogger's job,

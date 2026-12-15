@@ -41,11 +41,44 @@ go in a module that owns that data and wraps the subscription
 ## Entry points: controllers and handlers
 
 - `controllers/`: HTTP (`@Controller`).
-- `handlers/`: other events (messages, queues). Registered as providers,
-  subscribing in `onModuleInit`.
+- `handlers/`: other events (messages, queues, in-process events).
+  Registered as providers, subscribing in `onModuleInit`, or listening with
+  `@OnEvent` (`PennylaneConnectedHandler`).
 
 Both are thin: validate/translate the input, identify the caller, call a
 service. No business logic.
+
+An HTTP input is a DTO, declared on Nest's parameter decorator, never
+parsed by hand in the controller (no `parseBody` helper, no `@Body() body:
+unknown`):
+
+- One DTO per body or query, in `dto/`, named after the endpoint's use
+  case (`connect-pennylane.dto.ts`): a zod schema and its type under the
+  same name, the type inferred (`z.infer`), nothing written twice.
+- The controller declares it: `connect(@Body({ schema: ConnectPennylaneDto })
+  { code, token }: ConnectPennylaneDto)`.
+- The global `StandardSchemaValidationPipe` (`main.ts`; a controller spec
+  registers it the same way) validates it, answers 400 otherwise, and gives
+  the parsed value (trimmed, defaults…).
+
+An error becomes an HTTP answer in an exception filter, never in the
+controller (no `try/catch` or `.catch` turning it into an `HttpException`):
+
+- The service throws its business errors and knows nothing of HTTP; the
+  controller returns the service's result.
+- A filter of the module, in `filters/`, catches them
+  (`@Catch(ConnectionLinkExpiredError, PennylaneTokenRefusedError, …)`) and
+  answers with the status and body the client acts on; the controller
+  declares it (`@UseFilters(PennylaneConnectionFilter)`).
+- The filter logs nothing: it runs outside the request's log flow (it would
+  lose the route, the company). The service logs the expected failure where
+  it throws it, as a `failure`, once. An unknown error is left to Nest: a
+  500, logged, its text never sent.
+
+The exception, a webhook: its body stays `@Body() notification: unknown`.
+It is answered 200 whatever the provider sends (a 400 would have it sent
+again), and its strategy reads only what it knows
+(`WhatsAppStrategy.receive`).
 
 ## Inbound security
 

@@ -39,15 +39,23 @@ imports the receipt once the token is saved. Building it showed:
   the connection is always sent freely, never as a template. With an
   expired link, the page asks to send the receipt again on WhatsApp: that
   reopens the window and brings a new preview with a new link.
-- **One receipt waiting per company.** Another receipt while the link is
-  valid is not read: the user gets the link again. Once it expired, a new
-  receipt replaces the waiting one, which ends.
+- **One receipt waiting per user.** Another receipt while one waits, being
+  read or with its link still valid, is ignored: nothing is sent, not even
+  the link again (several photos sent at once would get as many messages).
+  Once the link expired, a new receipt replaces the waiting one, which
+  ends. (A trial is one user, one company: adding numbers to a company is
+  another subject.)
 
 ## Consequences
 
 - The import and the reading with a token are unchanged.
-- A new ticket status, waiting for the connection (the file kept, the
-  preview not), which goes back to the reading once connected.
-- The link belongs to the waiting ticket and expires with it.
+- A new ticket status, waiting for the connection (the file and what was
+  read kept, never imported), which goes back to the reading once
+  connected: the new reading replaces it.
+- The link expires with the waiting ticket, and connects its company.
+- The database holds the one waiting receipt of a user (a unique column),
+  from its reception: receipts sent at the same time cannot all wait.
+- Self-hosted: a company without a token has no page to connect from; its
+  receipt fails as not connected, unread, as before the trial.
 - `summary` stays ignored before the connection: there is nothing imported
   to tell.

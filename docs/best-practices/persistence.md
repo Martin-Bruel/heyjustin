@@ -5,6 +5,19 @@
 - Data access goes through a **repository**: a concrete `@Injectable()` class
   injecting `PrismaService`, named `<Entity>Repository` in a `repositories/` folder.
   It takes and returns **domain objects only**: services never see a Prisma type.
+- **A repository retrieves and stores the objects it persists, nothing
+  more: the business is the service's.** A lookup by what identifies an
+  object returns the whole object (`findConnectionLinkByCode(code):
+  ConnectionLink | null`); the service judges it, explicitly (used? expired
+  at this time?), then takes what it needs from it (`link.companyId`), and
+  writes it back by its id (`markUsed(link.id, at)`).
+  - Not `findCompanyId(code, now)`: its query held a rule (`usedAt: null,
+    expiresAt > now`) no one reads in the service, a link unknown, used or
+    expired gave the same `null`, and one field came back instead of the
+    link. A `now` passed to a repository is the sign of a rule hidden in it.
+  - A search whose name states its criterion stays a lookup
+    (`findPendingMatch(companyId)`, `findAwaitingTicketByCompanyId(companyId)`):
+    the criterion is what is searched, not a verdict.
 - Conversions live in a mapper next to it (`ticket-row.mapper.ts`):
   `toRow(entity)` flattens, `toEntity(row)` rebuilds.
 - Keep the table flat with nullable columns; the domain union decides which

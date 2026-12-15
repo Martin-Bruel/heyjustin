@@ -73,6 +73,15 @@ async matchCompany(companyId: string): Promise<void> {
 - Functions start with a verb that tells the effect: `find…`/`list…` read,
   `sort…`/`decide…` compute, `record…`/`save…`/`match…` write, `try…` may do
   nothing.
+- The verb also tells what comes back: `find…` may return `null` (a
+  repository), `get…` returns the thing or throws, `check…` verifies and
+  returns nothing. A function returning a link is a `getConnectionLink()`,
+  not a `checkLink()`.
+- **Return the whole object; the caller takes what it needs.** `const link
+  = await this.getConnectionLink(code)`, then `link.companyId`: the reader
+  sees a link fetched, then its company. Not `const companyId = await
+  this.checkLink(code)`: what is fetched, judged and returned cannot be read
+  at the call.
 - No abbreviations (`tx`, `inv`, `cfg`) outside a one-line callback.
 - **Why:** at every use the reader knows the type and the role of a value
   without going back to its declaration.
