@@ -141,6 +141,15 @@ describe('Ticket lifecycle', () => {
     });
   });
 
+  it('records when the user validated it', () => {
+    const ticket = newTicket();
+    ticket.recordInvoiceDetails(invoiceDetails);
+    expect(ticket.validatedAt).toBeNull();
+
+    ticket.startImport();
+    expect(ticket.validatedAt).toBeInstanceOf(Date);
+  });
+
   it('tells when it awaits its bank transaction', () => {
     const ticket = newTicket();
     ticket.recordInvoiceDetails(invoiceDetails);

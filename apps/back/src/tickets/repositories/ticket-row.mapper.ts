@@ -55,6 +55,8 @@ export function toTicketRow(ticket: Ticket) {
       : Prisma.DbNull,
     currency: invoiceDetails?.currency ?? 'EUR',
 
+    validatedAt: ticket.validatedAt,
+
     pennylaneSupplierId: toBigInt(pennylaneInfo?.supplierId),
     pennylaneInvoiceId: toBigInt(pennylaneInfo?.invoiceId),
     importedAt: pennylaneInfo?.importedAt ?? null,
@@ -75,6 +77,7 @@ export function toTicket(row: TicketRow): Ticket {
     source: new SourceMessage(row.channel, row.sourceMessageId),
     caption: row.caption,
     createdAt: row.createdAt,
+    validatedAt: row.validatedAt,
     displayedReaction: row.displayedReaction,
     state: STATE_BUILDERS[row.status](row),
   });

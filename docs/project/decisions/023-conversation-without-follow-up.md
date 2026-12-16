@@ -5,7 +5,9 @@ Date: 2026-12-03 · Status: accepted · Supersedes the recap rewrite of
 the reactions after the import of [014](014-no-reaction-before-import.md),
 when the bank matching runs and how `MANUAL` is told in
 [016](016-bank-matching.md) · The `summary` command in every language:
-[025](025-user-language.md)
+[025](025-user-language.md) · The ❌ group of the summary superseded by
+[035](035-summary-failures-after-validation.md): the failures after the
+validation only
 
 ## Context
 

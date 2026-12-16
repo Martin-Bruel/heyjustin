@@ -94,6 +94,7 @@ describe('ticket row mapper', () => {
     const restored = toTicket(asRow(ticket));
 
     expect(restored.state).toEqual(ticket.state);
+    expect(restored.validatedAt).toEqual(ticket.validatedAt);
     expect(restored.displayedReaction).toBe('IMPORTED');
     expect(restored.caption).toBe('lunch');
   });

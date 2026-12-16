@@ -61,6 +61,7 @@ CREATE TABLE "Ticket" (
     "vatCents" INTEGER,
     "vatLines" JSONB,
     "currency" TEXT NOT NULL DEFAULT 'EUR',
+    "validatedAt" TIMESTAMP(3),
     "pennylaneSupplierId" BIGINT,
     "pennylaneInvoiceId" BIGINT,
     "importedAt" TIMESTAMP(3),

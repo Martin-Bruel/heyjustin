@@ -206,8 +206,11 @@ silently: Pennylane and the database only, nothing to the user
 sent after the recap: the user sends `summary` and gets, as a reply, every
 change of their tickets since their last summary (30 days at most), grouped
 by what became of them (matched, to be matched by the accountant, waiting
-for the payment, not imported, waiting for the validation). The recap ends
-with a line naming the command.
+for the payment, not imported, waiting for the validation). "Not imported"
+lists only the imports that failed: a ticket records `validatedAt` when its
+recap is validated, and a failure before it was told at once
+([decision 035](decisions/035-summary-failures-after-validation.md)). The
+recap ends with a line naming the command.
 Before the company connects Pennylane (a trial,
 [decision 033](decisions/033-whatsapp-trial.md)), the command is ignored like
 any other text.

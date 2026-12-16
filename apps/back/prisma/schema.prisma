@@ -96,6 +96,8 @@ model Ticket {
   vatLines                   Json? // one per VAT rate: [{ rateBasisPoints (2000 = 20%), netCents, vatCents }], adding up to the totals
   currency                   String    @default("EUR")
 
+  validatedAt DateTime? // when the user validated the recap: the summary tells only the failures after it (decision 035)
+
   // Pennylane
   pennylaneSupplierId BigInt? // the invoice's supplier in Pennylane, once imported
   pennylaneInvoiceId  BigInt?

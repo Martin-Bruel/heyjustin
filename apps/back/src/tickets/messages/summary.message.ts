@@ -32,10 +32,7 @@ type GroupText<Ticket> = {
   line: (ticket: Ticket) => string;
 };
 
-/**
- * `receipt`: `easyJet · €161.70 · 20/11/2026`, or the sending day of a
- * receipt read nothing of. Values come formatted.
- */
+/** `receipt`: `easyJet · €161.70 · 20/11/2026`. Values come formatted. */
 type SummaryText = {
   title: (since: string) => string;
   nothingNew: (since: string) => string;
@@ -49,7 +46,6 @@ type SummaryText = {
   /** the last line of a group cut at MAX_LINES_PER_GROUP */
   more: (count: number) => string;
   receipt: (supplier: string, amount: string, date: string) => string;
-  unreadReceipt: (sentOn: string) => string;
   /** why a ticket is left to the accountant */
   manualMatching: Record<ManualMatchingCode, string>;
 };
@@ -80,7 +76,7 @@ const SUMMARY_TEXT: Localized<SummaryText> = {
         line: (ticket) => `• ${ticket.receipt} · due ${ticket.dueDate}`,
       },
       // ❌ Not imported, please send them again (1)
-      // • Receipt sent on 28/11/2026: the receipt is not readable
+      // • easyJet · €161.70 · 20/11/2026: Could not import into Pennylane
       FAILED: {
         title: (count) => `❌ Not imported, please send them again (${count})`,
         line: (ticket) => `• ${ticket.receipt}: ${ticket.reason}`,
@@ -95,7 +91,6 @@ const SUMMARY_TEXT: Localized<SummaryText> = {
     // • … and 2 more
     more: (count) => `• … and ${count} more`,
     receipt: (supplier, amount, date) => `${supplier} · ${amount} · ${date}`,
-    unreadReceipt: (sentOn) => `Receipt sent on ${sentOn}`,
     manualMatching: {
       TICKET_INVOICE_NOT_IN_PENNYLANE:
         'its invoice is no longer in Pennylane (deleted or archived)',
@@ -131,7 +126,6 @@ const SUMMARY_TEXT: Localized<SummaryText> = {
     },
     more: (count) => `• … et ${count} de plus`,
     receipt: (supplier, amount, date) => `${supplier} · ${amount} · ${date}`,
-    unreadReceipt: (sentOn) => `Justificatif envoyé le ${sentOn}`,
     manualMatching: {
       TICKET_INVOICE_NOT_IN_PENNYLANE:
         "sa facture n'est plus dans Pennylane (supprimée ou archivée)",
@@ -163,8 +157,9 @@ function normalizeCommand(text: string): string {
 }
 
 /**
- * What became of the user's tickets changed `since`, by group. Cancelled
- * and duplicate tickets are left out: the user did it, or knows.
+ * What became of the user's tickets changed `since`, by group. Left out:
+ * cancelled and duplicate tickets (the user did it, or knows) and the
+ * failures before the validation (told at once, decision 035).
  */
 export function summaryMessage(
   tickets: Ticket[],
@@ -174,7 +169,11 @@ export function summaryMessage(
   const text = SUMMARY_TEXT[language];
   const sinceDate = VALUE_FORMAT_BY_LANGUAGE[language].date(since);
   const sections = SUMMARY_GROUPS.flatMap((status) => {
-    const group = tickets.filter((ticket) => ticket.status === status);
+    const group = tickets.filter(
+      (ticket) =>
+        ticket.status === status &&
+        (status !== 'FAILED' || ticket.validatedAt !== null),
+    );
     if (group.length === 0) return [];
     const hiddenCount = group.length - MAX_LINES_PER_GROUP;
     return [
@@ -197,14 +196,13 @@ function ticketLine(ticket: Ticket, language: Language): string {
   const { groups, manualMatching, ...text } = SUMMARY_TEXT[language];
   const format = VALUE_FORMAT_BY_LANGUAGE[language];
   const details = ticket.invoiceDetails;
-  // a ticket that failed before the reading has nothing read
-  const receipt = details
-    ? text.receipt(
-        details.supplier.name,
-        format.money(details.totalCents, details.currency),
-        format.date(details.issuedOn),
-      )
-    : text.unreadReceipt(format.date(ticket.createdAt));
+  // validated, or waiting for it: read
+  if (!details) throw new Error('A summarized ticket without invoice details');
+  const receipt = text.receipt(
+    details.supplier.name,
+    format.money(details.totalCents, details.currency),
+    format.date(details.issuedOn),
+  );
   const { state } = ticket;
   switch (state.status) {
     case 'MATCHED':

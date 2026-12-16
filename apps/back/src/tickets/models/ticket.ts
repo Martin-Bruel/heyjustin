@@ -50,6 +50,8 @@ export type TicketProps = {
   /** Reaction currently shown on the channel, which may lag behind the status. */
   displayedReaction: Reaction | null;
   createdAt: Date;
+  /** When the user validated the recap; `null` before. */
+  validatedAt: Date | null;
 };
 
 /** A ticket validated by the user, its Pennylane import in progress. */
@@ -75,6 +77,7 @@ export class Ticket {
   readonly createdAt: Date;
   private _state: TicketState;
   private _displayedReaction: Reaction | null;
+  private _validatedAt: Date | null;
 
   private constructor(props: TicketProps) {
     this.id = props.id;
@@ -85,6 +88,7 @@ export class Ticket {
     this.createdAt = props.createdAt;
     this._state = props.state;
     this._displayedReaction = props.displayedReaction;
+    this._validatedAt = props.validatedAt;
   }
 
   /** A new ticket for a document just received on a messaging channel. */
@@ -106,6 +110,7 @@ export class Ticket {
       state: { status: 'RECEIVED', beforeConnection },
       displayedReaction: null,
       createdAt: new Date(),
+      validatedAt: null,
     });
   }
 
@@ -120,6 +125,11 @@ export class Ticket {
 
   get status(): TicketStatus {
     return this._state.status;
+  }
+
+  /** When the user validated the recap; `null` before. */
+  get validatedAt(): Date | null {
+    return this._validatedAt;
   }
 
   /** Narrows the ticket, so its invoice details and supplier can be read. */
@@ -223,6 +233,7 @@ export class Ticket {
   startImport() {
     const { invoiceDetails } = this.stateAllowing('startImport');
     this._state = { status: 'IMPORTING', invoiceDetails };
+    this._validatedAt = new Date();
   }
 
   /** The invoice has been created in Pennylane, waiting for its bank transaction. */

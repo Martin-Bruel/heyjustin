@@ -45,8 +45,11 @@ describe('the summary', () => {
     });
     ticket.recordInvoiceDetails(details);
     if (status === 'CANCELLED') ticket.cancel();
-    else if (status === 'FAILED') ticket.fail('PENNYLANE_UNAVAILABLE');
-    else {
+    else if (status === 'FAILED') {
+      // validated, its import failed
+      ticket.startImport();
+      ticket.fail('PENNYLANE_UNAVAILABLE');
+    } else {
       ticket.startImport();
       ticket.recordPennylaneImport(new PennylaneInfo(1, 2, new Date()));
       if (status === 'MATCHED') ticket.matchTransaction();
@@ -87,24 +90,25 @@ describe('the summary', () => {
     );
   });
 
-  it('names a receipt that failed before its reading by its sending day', () => {
-    const ticket = Ticket.restore({
+  it('leaves out the failures before the validation, told at once', () => {
+    const unread = Ticket.create({
       id: 't-unread',
       companyId: 'c1',
       userId: 'u1',
       source: new SourceMessage('DISCORD', 'm-unread'),
-      caption: null,
-      state: {
-        status: 'FAILED',
-        errorCode: 'TICKET_READING_UNEXPECTED',
-        invoiceDetails: null,
-      },
-      displayedReaction: 'FAILED',
-      createdAt: new Date('2026-11-28T09:00:00Z'),
     });
+    unread.fail('TICKET_READING_UNEXPECTED');
+    const recapNotSent = Ticket.create({
+      id: 't-recap',
+      companyId: 'c1',
+      userId: 'u1',
+      source: new SourceMessage('DISCORD', 'm-recap'),
+    });
+    recapNotSent.recordInvoiceDetails(invoiceDetailsWith());
+    recapNotSent.fail('TICKET_RECAP_NOT_SENT');
 
-    expect(englishSummary([ticket], since)).toContain(
-      '• Receipt sent on 28/11/2026: Could not read the receipt',
+    expect(englishSummary([unread, recapNotSent], since)).toBe(
+      '📋 Since 25/11/2026: nothing new.',
     );
   });
 
