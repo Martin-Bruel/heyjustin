@@ -33,6 +33,7 @@ the reaction the bot puts on their message:
 
 ```
 apps/back/          NestJS backend (TypeScript, Prisma, PostgreSQL)
+apps/web/           the website: landing page and Pennylane connection page (static Next.js)
 docs/project/       the product: domain, ticket lifecycle, decisions, open questions
 docs/best-practices/  architecture and coding rules (NestJS, not project-specific)
 docker-compose.yaml local PostgreSQL
@@ -54,6 +55,17 @@ npm run start:dev
 
 Details in [apps/back/README.md](apps/back/README.md). The Discord bot must
 share a server with you to receive your direct messages.
+
+The website (saas edition only), on http://localhost:3001:
+
+```bash
+cd apps/web
+cp .env.example .env   # the API's URL and Justin's WhatsApp number
+npm install
+npm run dev
+```
+
+Details in [apps/web/README.md](apps/web/README.md).
 
 ## Documentation
 

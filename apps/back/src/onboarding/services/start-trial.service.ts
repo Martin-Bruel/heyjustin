@@ -11,8 +11,8 @@ import { ONBOARDING_LOG_EVENTS } from '../onboarding-log-events.js';
 /**
  * Starts the trial of an unknown sender (decision 033): a company of their
  * own and its user, the account being their identity on the channel (no
- * email, no password). Pennylane is connected later, when they first
- * validate a recap.
+ * email, no password). Pennylane is connected later, from the link sent
+ * with the preview of their first receipt (decision 034).
  */
 @Injectable()
 export class StartTrialService {

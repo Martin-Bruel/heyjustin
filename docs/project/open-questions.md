@@ -63,6 +63,11 @@ Settle these before building on them; turn a settled point into a decision recor
 - A Pennylane token revoked after the connection (401): the user should be
   asked to connect again, possibly outside the WhatsApp 24-hour window
   (templates, which we avoid).
+- The website before going live: a legal notice and a privacy policy
+  (required in France, with the GDPR work of #7), a contact (also for
+  Discord, named in the FAQ but without a trial), the price after the 10
+  free invoices (#19; the landing page names none), the demo video (a
+  drawn conversation meanwhile), and where it is hosted (#5).
 
 ## Product (later)
 

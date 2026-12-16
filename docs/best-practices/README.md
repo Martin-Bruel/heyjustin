@@ -1,7 +1,8 @@
 # Best practices
 
-Architecture and coding rules for a NestJS + TypeScript backend. They are not
-specific to this product: copy this folder into a new project as is.
+Architecture and coding rules for a NestJS + TypeScript backend, and for a
+static Next.js website calling it ([web.md](web.md)). They are not specific
+to this product: copy this folder into a new project as is.
 
 Project-specific knowledge (domain, decisions) lives in [`../project/`](../project/README.md).
 
@@ -16,5 +17,6 @@ Project-specific knowledge (domain, decisions) lives in [`../project/`](../proje
 | [logging.md](logging.md) | Structured JSON logs for Grafana, events, levels, per-flow context, personal data |
 | [testing.md](testing.md) | What to fake, how to fake classes, wiring checks |
 | [readability.md](readability.md) | One responsibility per function (read, decide, write), names that say what a value is |
+| [web.md](web.md) | The website: static export, folders, server and client components, API calls, texts, Tailwind, accessibility, secrets, tests |
 
 Each rule states **why**, so it can be challenged when the context changes.

@@ -2,6 +2,7 @@
 
 Receipts sent on a messaging app → AI extraction → validation by the user →
 Pennylane. Backend: NestJS in `apps/back`, Prisma + PostgreSQL (`docker-compose.yaml`).
+Website (landing page, Pennylane connection page): static Next.js in `apps/web`.
 
 ## Read before implementing
 
@@ -20,10 +21,13 @@ Pennylane. Backend: NestJS in `apps/back`, Prisma + PostgreSQL (`docker-compose.
 - Code, comments, docs and texts sent to users in English.
 - Before a structural change (new module or folder, migration, moving files),
   present the plan and the list of files first.
-- After changes in `apps/back`: `npx prettier --write`, `npx oxlint src`,
-  `npx tsc --noEmit -p .`, `npx vitest run src`.
+- After changes in `apps/back` or `apps/web`, in that app: `npx prettier --write`,
+  `npx oxlint src`, `npx tsc --noEmit -p .`, `npx vitest run src`. In
+  `apps/web`, also `next build` (with its `.env`) after a change to a page
+  or to the config.
 - Commit messages follow Conventional Commits (`type(scope): subject`),
-  enforced by commitlint; the husky pre-commit hook runs the four checks above.
+  enforced by commitlint; the husky pre-commit hook runs the four checks above
+  in both apps.
 - Data migrations are hand-written and tested on a throwaway database
   ([persistence.md](docs/best-practices/persistence.md#migrations)).
 - When a decision is taken or a question settled, update `docs/project/`.

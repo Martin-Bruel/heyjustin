@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+
+/*
+ * The brand (docs/brand): its four colours and its typeface, as Tailwind
+ * tokens (bg-sage, text-ink, …). Lighter shades are these colours with an
+ * opacity (text-ink/80, bg-sage/10), never another hex.
+ */
+@theme {
+  --color-ink: #1f2a25;
+  --color-paper: #f6f5f0;
+  --color-sage: #4a6658;
+  /* on ink only: never text on paper */
+  --color-light-sage: #a9c2b4;
+}
+
+@theme inline {
+  /* Figtree, self-hosted by next/font (see layout.tsx) */
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+}

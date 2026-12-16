@@ -119,15 +119,19 @@ a trial's company has no Pennylane token yet
    database keeps one: `Ticket.connectionWaitUserId` is unique). Once the
    link expired, the waiting ticket ends `FAILED`
    (`TICKET_CONNECTION_EXPIRED`, ❌) and the new receipt goes through step 1.
-3. The connection page (`apps/web`, the link's code in its fragment, so
-   never sent to the web server) checks the link (`POST
-   /pennylane-connection/check`: 204, or 410 when used, expired or unknown),
-   then sends the token (`POST /pennylane-connection`). The token is checked
+3. The connection page (`apps/web`, `/connexion-pennylane`, the link's code
+   in its fragment, so never sent to the web server) checks the link (`POST
+   /pennylane-connection/check`: 204, or 410 when used, expired or unknown:
+   the page asks to send the receipt again on WhatsApp), shows how to create
+   the token (Pennylane's settings → Connectivité → Développeurs, an API V2
+   token with Fichiers, Factures fournisseurs and Fournisseurs in read and
+   write, Transactions read only), then sends it (`POST
+   /pennylane-connection`). The token is checked
    against Pennylane before it is stored
    ([decision 011](decisions/011-pennylane-api-token.md)): refused → 422
    (`invalid_token`, or `missing_scopes` with them), the link still usable;
    Pennylane down → 503. Accepted → stored encrypted with the company's name
-   from Pennylane, the link used, 204.
+   from Pennylane, the link used, 204: the page leads back to WhatsApp.
 4. `onboarding` announces the connection (`PENNYLANE_CONNECTED`, an
    in-process event); `tickets` handles it as it would a received message:
    the company's waiting receipt is read again with its suppliers (back to
@@ -136,6 +140,19 @@ a trial's company has no Pennylane token yet
 Only the SHA-256 of a link's code is stored. The self-hosted edition has
 no trial and no page to connect from: its only company gets its token at
 startup (`PENNYLANE_API_TOKEN`), so its receipts are always read connected.
+
+## The website (implemented)
+
+`apps/web`: a static Next.js site, in French, in the brand of
+[`docs/brand`](../brand/README.md), for the saas edition
+([decision 033](decisions/033-whatsapp-trial.md)).
+
+- `/`, the landing page (it says "tu"): every button and the QR code open
+  the WhatsApp conversation with Justin, "Bonjour Justin !" prefilled; that
+  first message starts the trial. For Pennylane Essentiel customers (its
+  API); the others are pointed to their accountant.
+- `/connexion-pennylane`, the connection page above (it says "vous", as the
+  bot), not indexed.
 
 ## Validating a receipt (implemented)
 
@@ -247,3 +264,7 @@ service: Mistral Small at its default reasoning, fixed in code
 are refused). Pennylane tokens are per company, stored encrypted with
 `SECRETS_ENCRYPTION_KEY`. In saas, `WEB_URL` (the web app) builds the
 connection links and is the only origin CORS allows.
+
+The website's variables (the API's URL, Justin's WhatsApp number) are in
+[`apps/web/.env.example`](../../apps/web/.env.example): written into the
+pages at build time, checked by `next build`.

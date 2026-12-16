@@ -1,0 +1,11 @@
+# Next.js: dev and build caches, the static export, generated types
+/.next
+/out
+next-env.d.ts
+*.tsbuildinfo
+
+/node_modules
+
+# dotenv environment variable files
+.env
+.env*.local
