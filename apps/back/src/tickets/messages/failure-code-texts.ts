@@ -78,8 +78,7 @@ export const FAILURE_CODE_TEXTS: Localized<Record<FailureCode, string>> = {
       "ce type de document n'est pas lu par le service de lecture automatique",
     AI_UNEXPECTED: 'la lecture automatique a échoué de façon inattendue',
     // Pennylane, while reading (the suppliers) or importing
-    PENNYLANE_NOT_CONNECTED:
-      "Pennylane n'est pas connecté pour votre entreprise",
+    PENNYLANE_NOT_CONNECTED: "Pennylane n'est pas connecté pour ton entreprise",
     PENNYLANE_UNAUTHORIZED: 'le jeton Pennylane est invalide ou expiré',
     PENNYLANE_FORBIDDEN: "le jeton Pennylane n'a pas toutes les autorisations",
     PENNYLANE_NOT_FOUND: 'élément introuvable dans Pennylane',

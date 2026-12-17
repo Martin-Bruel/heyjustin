@@ -12,7 +12,7 @@ describe('the landing page', () => {
     for (const link of trialLinks) {
       expect(link).toHaveAttribute(
         'href',
-        'https://wa.me/33600000000?text=Bonjour%20Justin%20!',
+        'https://wa.me/33600000000?text=Hey%20Justin%20!',
       );
     }
     expect(screen.getByRole('img', { name: /QR code/ })).toBeInTheDocument();

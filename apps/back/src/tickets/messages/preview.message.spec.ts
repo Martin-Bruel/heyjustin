@@ -29,7 +29,7 @@ describe('the preview', () => {
         'Total TTC : 12,00\u00a0€',
         'TVA (20\u00a0%) : 2,00\u00a0€',
         '',
-        "Pour l'envoyer dans Pennylane, connectez votre compte (lien valable 23 h) :",
+        "Pour l'envoyer dans Pennylane, connecte ton compte (lien valable 23 h) :",
         LINK,
       ].join('\n'),
     );

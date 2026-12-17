@@ -107,7 +107,7 @@ const SUMMARY_TEXT: Localized<SummaryText> = {
         line: (ticket) => `• ${ticket.receipt}`,
       },
       MANUAL: {
-        title: (count) => `⚠️ À rapprocher par votre comptable (${count})`,
+        title: (count) => `⚠️ À rapprocher par ton comptable (${count})`,
         line: (ticket) => `• ${ticket.receipt} : ${ticket.reason}`,
       },
       PENDING_MATCH: {
@@ -116,11 +116,11 @@ const SUMMARY_TEXT: Localized<SummaryText> = {
         line: (ticket) => `• ${ticket.receipt} · échéance le ${ticket.dueDate}`,
       },
       FAILED: {
-        title: (count) => `❌ Non importés, merci de les renvoyer (${count})`,
+        title: (count) => `❌ Non importés, renvoie-les (${count})`,
         line: (ticket) => `• ${ticket.receipt} : ${ticket.reason}`,
       },
       AWAITING_VALIDATION: {
-        title: (count) => `⏳ En attente de votre validation (${count})`,
+        title: (count) => `⏳ En attente de ta validation (${count})`,
         line: (ticket) => `• ${ticket.receipt}`,
       },
     },

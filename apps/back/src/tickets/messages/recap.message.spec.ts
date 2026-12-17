@@ -117,8 +117,8 @@ describe('the recap', () => {
         'Total TTC : 1\u202f234,56\u00a0€',
         'TVA (20\u00a0%) : 205,76\u00a0€',
         '',
-        'Une erreur ? Annulez, puis renvoyez le justificatif avec une précision en légende (ex. : « fournisseur : ASF »).',
-        'Envoyez « résumé » à tout moment pour savoir ce que sont devenus vos justificatifs.',
+        'Une erreur ? Annule, puis renvoie le justificatif avec une précision en légende (ex. : « fournisseur : ASF »).',
+        'Envoie « résumé » à tout moment pour savoir ce que sont devenus tes justificatifs.',
       ].join('\n'),
     );
   });

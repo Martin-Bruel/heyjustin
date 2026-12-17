@@ -31,8 +31,8 @@ const RECAP_TEXT: Localized<(recap: Recap) => string> = {
       `Fournisseur : ${recap.supplier} (${recap.isNewSupplier ? 'nouveau' : 'existant'} dans Pennylane)`,
       ...INVOICE_AMOUNTS_TEXT.fr(recap),
       '',
-      'Une erreur ? Annulez, puis renvoyez le justificatif avec une précision en légende (ex. : « fournisseur : ASF »).',
-      `Envoyez « ${recap.summaryCommand} » à tout moment pour savoir ce que sont devenus vos justificatifs.`,
+      'Une erreur ? Annule, puis renvoie le justificatif avec une précision en légende (ex. : « fournisseur : ASF »).',
+      `Envoie « ${recap.summaryCommand} » à tout moment pour savoir ce que sont devenus tes justificatifs.`,
     ),
 };
 

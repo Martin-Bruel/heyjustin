@@ -37,7 +37,7 @@ function setup() {
       channel,
       senderId,
       messageId: 'm1',
-      text: 'Bonjour Justin',
+      text: 'Hey Justin',
       attachments: [],
     });
 

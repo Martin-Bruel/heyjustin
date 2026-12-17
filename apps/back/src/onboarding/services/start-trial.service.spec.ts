@@ -18,7 +18,7 @@ const firstMessage = (
   channel: 'WHATSAPP',
   senderId: PHONE_NUMBER,
   messageId: 'wamid.1',
-  text: attachments.length > 0 ? null : 'Bonjour Justin',
+  text: attachments.length > 0 ? null : 'Hey Justin',
   attachments,
 });
 
@@ -57,7 +57,7 @@ describe('StartTrialService', () => {
     expect(whatsApp.sent).toEqual([
       {
         recipientId: PHONE_NUMBER,
-        text: expect.stringContaining('Envoyez-moi la photo ou le PDF'),
+        text: expect.stringContaining('Envoie-moi la photo ou le PDF'),
       },
     ]);
   });

@@ -27,7 +27,8 @@ employee sees the progress through a reaction on their message.
 
 User-facing texts are in each user's language (`User.language`, French by
 default, [decision 025](decisions/025-user-language.md)): French addressing
-the user as "vous" (`fr-FR` formats), or English (`en-GB`, day-first dates).
+the user as "tu" ([decision 036](decisions/036-tu-in-french.md), `fr-FR`
+formats), or English (`en-GB`, day-first dates).
 Each message holds its texts, every language side by side
 ([decision 027](decisions/027-texts-beside-their-message.md)).
 
@@ -147,12 +148,11 @@ startup (`PENNYLANE_API_TOKEN`), so its receipts are always read connected.
 [`docs/brand`](../brand/README.md), for the saas edition
 ([decision 033](decisions/033-whatsapp-trial.md)).
 
-- `/`, the landing page (it says "tu"): every button and the QR code open
-  the WhatsApp conversation with Justin, "Bonjour Justin !" prefilled; that
+- `/`, the landing page: every button and the QR code open
+  the WhatsApp conversation with Justin, "Hey Justin !" prefilled; that
   first message starts the trial. For Pennylane Essentiel customers (its
   API); the others are pointed to their accountant.
-- `/connexion-pennylane`, the connection page above (it says "vous", as the
-  bot), not indexed.
+- `/connexion-pennylane`, the connection page above, not indexed.
 
 ## Validating a receipt (implemented)
 

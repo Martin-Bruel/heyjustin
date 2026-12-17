@@ -25,7 +25,7 @@ const PREVIEW_TEXT: Localized<(preview: Preview) => string> = {
       `Fournisseur : ${preview.supplier}`,
       ...INVOICE_AMOUNTS_TEXT.fr(preview),
       '',
-      "Pour l'envoyer dans Pennylane, connectez votre compte (lien valable 23 h) :",
+      "Pour l'envoyer dans Pennylane, connecte ton compte (lien valable 23 h) :",
       preview.connectionLink,
     ),
 };

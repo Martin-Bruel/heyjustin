@@ -49,7 +49,7 @@ describe('opening the link', () => {
     openPage('#code-1');
 
     expect(
-      await screen.findByRole('heading', { name: 'Connectez Pennylane' }),
+      await screen.findByRole('heading', { name: 'Connecte Pennylane' }),
     ).toBeInTheDocument();
     expect(calls).toEqual([{ path: CHECK, body: { code: 'code-1' } }]);
   });

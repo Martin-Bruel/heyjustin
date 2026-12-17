@@ -140,10 +140,10 @@ describe('the summary', () => {
       [
         '📋 Depuis le 25/11/2026',
         '',
-        '⚠️ À rapprocher par votre comptable (1)',
+        '⚠️ À rapprocher par ton comptable (1)',
         '• easyJet Airline Company Limited · 1\u202f234,56\u00a0€ · 01/11/2026 : aucun paiement bancaire trouvé 10 jours après son échéance',
         '',
-        '❌ Non importés, merci de les renvoyer (1)',
+        '❌ Non importés, renvoie-les (1)',
         '• easyJet Airline Company Limited · 1\u202f234,56\u00a0€ · 01/11/2026 : Pennylane est indisponible',
       ].join('\n'),
     );

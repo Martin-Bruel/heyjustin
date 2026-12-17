@@ -50,7 +50,7 @@ export function PennylaneConnection() {
       {step === 'unavailable' && (
         <Outcome
           title="Le lien n’a pas pu être vérifié"
-          text="Vérifiez votre connexion internet, puis réessayez."
+          text="Vérifie ta connexion internet, puis réessaie."
         >
           <button
             type="button"
@@ -64,7 +64,7 @@ export function PennylaneConnection() {
       {step === 'expired' && (
         <Outcome
           title="Ce lien n’est plus valable"
-          text="Il a expiré ou a déjà servi. Renvoyez votre justificatif à Justin sur WhatsApp : vous recevrez un nouveau lien."
+          text="Il a expiré ou a déjà servi. Renvoie ton justificatif à Justin sur WhatsApp : tu recevras un nouveau lien."
         >
           <a href={WHATSAPP_URL} className={BUTTON_CLASSES}>
             Retour à WhatsApp
@@ -80,7 +80,7 @@ export function PennylaneConnection() {
       {step === 'connected' && (
         <Outcome
           title="Pennylane est connecté"
-          text="Retournez sur WhatsApp : Justin relit votre justificatif et vous l’envoie à valider."
+          text="Retourne sur WhatsApp : Justin relit ton justificatif et te l’envoie à valider."
         >
           <a href={WHATSAPP_URL} className={BUTTON_CLASSES}>
             Retour à WhatsApp
@@ -139,28 +139,28 @@ function TokenForm({
     <form onSubmit={connect} className="flex flex-col gap-7">
       <div className="flex flex-col gap-4">
         <h1 className="text-3xl font-bold tracking-tight">
-          Connectez Pennylane
+          Connecte Pennylane
         </h1>
         <p className="text-lg leading-relaxed text-ink/80">
-          Justin envoie vos justificatifs dans votre Pennylane : il lui faut
-          pour cela un token d’API de votre entreprise.
+          Justin envoie tes justificatifs dans ton Pennylane : il lui faut pour
+          cela un token d’API de ton entreprise.
         </p>
       </div>
 
       <ol className="flex list-decimal flex-col gap-3 pl-5 leading-relaxed">
         <li>
-          Dans Pennylane, ouvrez{' '}
+          Dans Pennylane, ouvre{' '}
           <strong>Paramètres → Connectivité → Développeurs</strong>.
         </li>
         <li>
-          Créez un token <strong>API V2</strong> avec ces droits :
+          Crée un token <strong>API V2</strong> avec ces droits :
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
             {Object.values(SCOPE_LABELS).map((label) => (
               <li key={label}>{label}</li>
             ))}
           </ul>
         </li>
-        <li>Copiez le token et collez-le ci-dessous.</li>
+        <li>Copie le token et colle-le ci-dessous.</li>
       </ol>
 
       <div className="flex flex-col gap-2">
@@ -184,7 +184,7 @@ function TokenForm({
           className="rounded-xl border border-ink/20 bg-white px-4 py-3 font-mono text-sm focus:border-sage focus:outline-2 focus:outline-sage"
         />
         <p className="text-sm text-ink/70">
-          Il est chiffré chez nous et ne sert qu’à envoyer vos justificatifs
+          Il est chiffré chez nous et ne sert qu’à envoyer tes justificatifs
           dans Pennylane.
         </p>
       </div>
@@ -197,8 +197,8 @@ function TokenForm({
         >
           {refusal.kind === 'invalid_token' && (
             <p>
-              Pennylane ne reconnaît pas ce token. Vérifiez que vous l’avez
-              copié en entier, ou créez-en un nouveau.
+              Pennylane ne reconnaît pas ce token. Vérifie que tu l’as copié en
+              entier, ou crées-en un nouveau.
             </p>
           )}
           {refusal.kind === 'missing_scopes' && (
@@ -209,17 +209,17 @@ function TokenForm({
                   <li key={scope}>{SCOPE_LABELS[scope] ?? scope}</li>
                 ))}
               </ul>
-              <p>Créez-en un nouveau avec tous les droits ci-dessus.</p>
+              <p>Crées-en un nouveau avec tous les droits ci-dessus.</p>
             </>
           )}
           {refusal.kind === 'pennylane_unavailable' && (
             <p>
-              Pennylane ne répond pas pour le moment. Réessayez dans quelques
+              Pennylane ne répond pas pour le moment. Réessaie dans quelques
               minutes.
             </p>
           )}
           {refusal.kind === 'error' && (
-            <p>Une erreur est survenue. Réessayez.</p>
+            <p>Une erreur est survenue. Réessaie.</p>
           )}
         </div>
       )}
