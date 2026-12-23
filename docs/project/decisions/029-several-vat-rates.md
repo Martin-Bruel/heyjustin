@@ -1,7 +1,8 @@
 # 029: Receipts with several VAT rates, one invoice line per rate
 
 Date: 2026-12-10 · Status: accepted · Supersedes the refusal of several VAT
-rates of [010](010-ai-extraction.md) · Issue #14
+rates of [010](010-ai-extraction.md) · Issue #14 · Exempt and negative lines
+added by [037](037-exempt-and-negative-vat-lines.md)
 
 ## Context
 

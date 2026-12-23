@@ -18,10 +18,15 @@ export function fromCents(cents: number): number {
   return cents / 100;
 }
 
-/** 1250 → "12.50", as APIs want decimal strings; computed on integers. */
+/**
+ * 1250 → "12.50", -88 → "-0.88" (a discount line), as APIs want decimal
+ * strings; computed on integers.
+ */
 export function formatCents(cents: number): string {
-  if (!Number.isSafeInteger(cents) || cents < 0) {
-    throw new RangeError('amount must be a non-negative integer of cents');
+  if (!Number.isSafeInteger(cents)) {
+    throw new RangeError('amount must be an integer of cents');
   }
-  return `${Math.trunc(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+  const sign = cents < 0 ? '-' : '';
+  const absolute = Math.abs(cents);
+  return `${sign}${Math.trunc(absolute / 100)}.${String(absolute % 100).padStart(2, '0')}`;
 }

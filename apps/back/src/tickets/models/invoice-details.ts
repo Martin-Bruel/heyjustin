@@ -18,9 +18,12 @@ export interface InvoiceSupplier {
   registrationNumber: string | null;
 }
 
-/** The part of the invoice taxed at one VAT rate. */
+/**
+ * The part of the invoice taxed at one VAT rate; negative for a discount
+ * (printed as its own line, often exempt).
+ */
 export interface InvoiceVatLine {
-  /** 2000 = 20%, 550 = 5.5%. */
+  /** 2000 = 20%, 550 = 5.5%, 0 = exempt. */
   rateBasisPoints: number;
   /** Before VAT. */
   netCents: number;
@@ -83,11 +86,6 @@ export class InvoiceDetails {
       ) {
         throw new InvalidInvoiceDetailsError(
           'VAT rate must be between 0 and 100%',
-        );
-      }
-      if (line.netCents < 0 || line.vatCents < 0) {
-        throw new InvalidInvoiceDetailsError(
-          'VAT line amounts must not be negative',
         );
       }
     }

@@ -180,6 +180,31 @@ describe('toExtraction', () => {
       ]);
     });
 
+    it('keep a discount printed as an exempt line as a negative line, its VAT 0 when not printed', () => {
+      // a wholesaler's invoice: 5.5 % and 20 %, and a discount at EXO, its
+      // VAT cell empty
+      expect(
+        vatLinesOf({
+          totalAmount: 156.7,
+          vatAmount: 12.34,
+          vatLines: [
+            { rate: 0, netAmount: -0.88, vatAmount: null, grossAmount: -0.88 },
+            {
+              rate: 5.5,
+              netAmount: 115.24,
+              vatAmount: 6.34,
+              grossAmount: 121.58,
+            },
+            { rate: 20, netAmount: 30, vatAmount: 6, grossAmount: 36 },
+          ],
+        }),
+      ).toEqual([
+        { rateBasisPoints: 0, netCents: -88, vatCents: 0 },
+        { rateBasisPoints: 550, netCents: 11524, vatCents: 634 },
+        { rateBasisPoints: 2000, netCents: 3000, vatCents: 600 },
+      ]);
+    });
+
     it('add up the VAT of each rate when no total VAT is printed', () => {
       expect(
         toExtraction(reading({ ...restaurant(), vatAmount: null })).vatCents,
@@ -202,6 +227,19 @@ describe('toExtraction', () => {
       [
         'the lines do not add up to the total',
         { ...restaurant(), totalAmount: 99.6 },
+      ],
+      ['a discount line was left out', { ...restaurant(), totalAmount: 88.72 }],
+      [
+        'a discount at 20 % has VAT that does not match its rate',
+        {
+          ...restaurant(),
+          totalAmount: 78.6,
+          vatAmount: 7.51,
+          vatLines: [
+            ...restaurant().vatLines!,
+            { rate: 20, netAmount: -9, vatAmount: -2, grossAmount: -11 },
+          ],
+        },
       ],
       [
         'a base was read in the VAT included column',

@@ -98,12 +98,14 @@ export const receiptReadingSchema = z.object({
       z.object({
         rate: z
           .number()
-          .describe('The VAT rate, in percent (20 for 20%, 5.5 for 5.5%).'),
+          .describe(
+            'The VAT rate, in percent (20 for 20%, 5.5 for 5.5%, 0 for an exempt line: EXO, exonéré).',
+          ),
         netAmount: z
           .number()
           .nullable()
           .describe(
-            'The amount before VAT taxed at this rate (base HT), in currency units. null when not printed.',
+            'The amount before VAT taxed at this rate (base HT), in currency units, negative when printed negative (a discount). null when not printed.',
           ),
         vatAmount: z
           .number()
@@ -115,12 +117,12 @@ export const receiptReadingSchema = z.object({
           .number()
           .nullable()
           .describe(
-            'The amount VAT included at this rate (TTC), in currency units. null when not printed.',
+            'The amount VAT included at this rate (TTC), in currency units, negative when printed negative. null when not printed.',
           ),
       }),
     )
     .describe(
-      'One entry per VAT rate printed, with its amounts from the VAT breakdown. When a single rate applies to the whole document and no breakdown is printed, its amount VAT included is the total and its VAT the total VAT. Empty when no rate is printed.',
+      'One entry per VAT rate printed, with its amounts from the VAT breakdown, an exempt line (EXO, 0%) and a negative line (a discount) included. When a single rate applies to the whole document and no breakdown is printed, its amount VAT included is the total and its VAT the total VAT. Empty when no rate is printed.',
     ),
   currency: z
     .string()
@@ -152,7 +154,8 @@ const VAT_TOLERANCE_RATIO = 0.02;
  * Checks the AI answer, then converts it into an Extraction. Throws a
  * ReceiptRejectedError when the document cannot become a ticket (not a
  * receipt, a credit note, several receipts, no French VAT rate, several
- * rates without the VAT of each, a field missing or not readable, a zero
+ * rates without the VAT of each (a line may be negative, a discount: the
+ * total may not), a field missing or not readable, a zero
  * total, a VAT above the total, a date in the future), with its code: never
  * the document's data.
  *
@@ -269,16 +272,21 @@ type PrintedVatLine = {
   grossCents: number | null;
 };
 
-/** 5.5 → 550, amounts in cents. */
+/**
+ * 5.5 → 550, amounts in cents. An exempt line (0%) has no VAT: none is
+ * printed for it (an empty cell next to EXO).
+ */
 function toPrintedVatLine(
   line: ReceiptReading['vatLines'][number],
 ): PrintedVatLine {
   const cents = (units: number | null) =>
     units === null ? null : toCents(units);
+  const rateBasisPoints = Math.round(line.rate * 100);
+  const vatCents = cents(line.vatAmount);
   return {
-    rateBasisPoints: Math.round(line.rate * 100),
+    rateBasisPoints,
     netCents: cents(line.netAmount),
-    vatCents: cents(line.vatAmount),
+    vatCents: vatCents === null && rateBasisPoints === 0 ? 0 : vatCents,
     grossCents: cents(line.grossAmount),
   };
 }
@@ -308,7 +316,10 @@ function toVatLines(
     const expectedVatCents = (netCents * line.rateBasisPoints) / 10_000;
     if (
       Math.abs(lineVatCents - expectedVatCents) >
-      Math.max(VAT_TOLERANCE_CENTS, expectedVatCents * VAT_TOLERANCE_RATIO)
+      Math.max(
+        VAT_TOLERANCE_CENTS,
+        Math.abs(expectedVatCents) * VAT_TOLERANCE_RATIO,
+      )
     ) {
       throw new ReceiptRejectedError('RECEIPT_VAT_BREAKDOWN_UNREADABLE');
     }

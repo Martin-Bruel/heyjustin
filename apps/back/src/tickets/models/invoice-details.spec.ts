@@ -74,4 +74,16 @@ describe('InvoiceDetails', () => {
         .vatLines,
     ).toEqual(vatLines);
   });
+
+  it('accepts a negative line, a discount, when the totals stay positive', () => {
+    const vatLines = [
+      { rateBasisPoints: 0, netCents: -10, vatCents: 0 },
+      { rateBasisPoints: 2000, netCents: 100, vatCents: 20 },
+    ];
+
+    expect(
+      new InvoiceDetails(props({ totalCents: 110, vatCents: 20, vatLines }))
+        .vatLines,
+    ).toEqual(vatLines);
+  });
 });

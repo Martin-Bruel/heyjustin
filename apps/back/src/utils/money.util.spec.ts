@@ -22,11 +22,13 @@ describe('money', () => {
     [1250, '12.50'],
     [5, '0.05'],
     [100000, '1000.00'],
+    [-88, '-0.88'],
+    [-1250, '-12.50'],
   ])('writes %s cents as %s', (cents, text) => {
     expect(formatCents(cents)).toBe(text);
   });
 
-  it.each([-1, 12.5])('refuses to write %s cents', (cents) => {
+  it.each([12.5, Number.NaN])('refuses to write %s cents', (cents) => {
     expect(() => formatCents(cents)).toThrow(RangeError);
   });
 });

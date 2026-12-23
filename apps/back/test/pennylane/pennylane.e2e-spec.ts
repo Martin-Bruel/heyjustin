@@ -207,6 +207,25 @@ describe.skipIf(!token)('Pennylane sandbox', () => {
     expect(Number(invoice.currency_tax)).toBe(9.51);
   });
 
+  it('imports a discount at 0 % as a negative exempt line, as complete', async () => {
+    // a wholesaler's invoice: 5.5 % and 20 %, and a discount printed as an
+    // exempt line (EXO, -0.88)
+    const id = await importInvoice('exempt-discount', {
+      totalCents: 15670,
+      vatCents: 1234,
+      lines: [
+        { vatRate: 'exempt', totalCents: -88, vatCents: 0 },
+        { vatRate: 'FR_55', totalCents: 12158, vatCents: 634 },
+        { vatRate: 'FR_200', totalCents: 3600, vatCents: 600 },
+      ],
+    });
+
+    const invoice = await readInvoice(id);
+    expect(invoice.accounting_status).toBe('complete');
+    expect(Number(invoice.currency_amount)).toBe(156.7);
+    expect(Number(invoice.currency_tax)).toBe(12.34);
+  });
+
   it('imports an invoice paid later with its due date', async () => {
     const id = await importInvoice('due-later', {
       dueOn: new Date('2026-12-20T00:00:00Z'),
